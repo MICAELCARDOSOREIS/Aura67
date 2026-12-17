@@ -179,3 +179,63 @@ input::placeholder {
     margin-top: 16px;
   }
 }
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar nav {
+  flex: 1;
+  overflow-x: auto;
+  justify-content: flex-start;
+  scrollbar-width: thin;
+}
+.toolbar nav button {
+  flex-shrink: 0;
+}
+select,
+dialog {
+  background: #1b1925;
+  border: 1px solid #45395b;
+  border-radius: 12px;
+  padding: 10px;
+}
+select {
+  max-width: 30%;
+  text-overflow: ellipsis;
+}
+dialog {
+  margin: auto;
+  width: min(94vw, 480px);
+  padding: 22px;
+  overflow-wrap: anywhere;
+  max-height: 86dvh;
+}
+dialog::backdrop {
+  background: #080611cc;
+  backdrop-filter: blur(6px);
+}
+dialog h2 {
+  margin-top: 20px;
+  font-weight: 600;
+  color: #ccafff;
+}
+dialog p {
+  user-select: all;
+}
+@media (max-width: 600px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-top: 8px;
+    justify-content: space-between;
+  }
+  .toolbar nav {
+    order: 3;
+    flex-basis: 100%;
+    margin: 5px 0;
+  }
+  select {
+    max-width: 75%;
+  }
+}

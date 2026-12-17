@@ -21,3 +21,23 @@ test("sincroniza duas abas, isola canais e persiste no celular", async ({
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(360);
 });
+test("cria servidor e canal e recupera rascunho", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Gerenciar comunidade", { exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.getByPlaceholder("Nome do servidor").fill("Oficina");
+  await page.getByRole("button", { name: "Criar", exact: true }).click();
+  await page.getByPlaceholder("Nome do canal").fill("design");
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(page.getByPlaceholder("Mensagem em #design")).toBeAttached();
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.getByPlaceholder("Mensagem em #design").fill("rascunho");
+  await page.getByRole("button", { name: "geral" }).click();
+  await page.getByRole("button", { name: "design" }).click();
+  await expect(page.getByPlaceholder("Mensagem em #design")).toHaveValue(
+    "rascunho",
+  );
+});

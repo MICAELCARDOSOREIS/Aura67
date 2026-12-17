@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { rooms } from "./chat";
+export type Space = { id: string; name: string; owner_id: string };
+export type Channel = { id: string; name: string; space_id: string | null };
+export type Directory = {
+  spaces: Space[];
+  channels: Channel[];
+  contacts: { sender: string; recipient: string; room: string | null }[];
+  profiles: { user_id: string; nickname: string }[];
+};
+export const initial: Directory = {
+  spaces: [{ id: "home", name: "Início", owner_id: "" }],
+  channels: rooms.map((id) => ({ name: id, id, space_id: "home" })),
+  contacts: [],
+  profiles: [],
+};
+export type Action =
+  | "create"
+  | "channel"
+  | "invite"
+  | "join"
+  | "request"
+  | "accept"
+  | "decline"
+  | "profile";
+export function validate(operation: Action, value: string, target?: string) {
+  const label = ["create", "channel", "profile"].includes(operation)
+    ? z
+        .string()
+        .trim()
+        .min(1)
+        .max(operation === "create" ? 48 : 32)
+        .parse(value)
+    : "";
+  const id = ["create", "profile"].includes(operation)
+    ? null
+    : z.uuid().parse(target ?? value.trim());
+  return { operation, label, target: id };
+}
+export function changeLocal(
+  current: Directory,
+  action: ReturnType<typeof validate>,
+) {
+  const data = structuredClone(current);
+  const { label, operation, target } = action;
+  const id = crypto.randomUUID();
+  if (operation === "create") {
+    data.spaces.push({ id, name: label, owner_id: "local" });
+    data.channels.push({
+      id: crypto.randomUUID(),
+      space_id: id,
+      name: "geral",
+    });
+  } else if (
+    operation === "channel" &&
+    data.spaces.some((s) => s.id === target && s.owner_id === "local")
+  ) {
+    if (data.channels.some((c) => c.name === label && c.space_id === target))
+      throw Error("Canal existente");
+    data.channels.push({ id, space_id: target, name: label });
+  } else if (operation === "profile")
+    data.profiles = [{ user_id: "local", nickname: label }];
+  else throw Error("Requer conta online");
+  return { data, id };
+}

@@ -16,7 +16,13 @@ export function useAccount() {
   const cache = useQueryClient();
   useEffect(() => {
     const sub = client?.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_OUT") cache.clear();
+      if (event === "SIGNED_OUT") {
+        cache.clear();
+        try {
+          for (const k of Object.keys(sessionStorage))
+            if (k.startsWith("aura.draft.")) sessionStorage.removeItem(k);
+        } catch {}
+      }
       set(s?.user.id ?? null);
     });
     return () => sub?.data.subscription.unsubscribe();
@@ -71,7 +77,22 @@ export function useAccount() {
 }
 export function useChat(user: string, room: Draft["room"]) {
   const cache = useQueryClient();
-  const [text, edit] = useState("");
+  const key = "aura.draft." + user + "." + room;
+  const [text, edit] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  function persist(value: string) {
+    try {
+      if (value) sessionStorage.setItem(key, value);
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* Armazenamento desativado */
+    }
+  }
   const [pending, setPending] = useState<Draft>();
   const query = useQuery({
     queryKey: [user, room],
@@ -90,6 +111,7 @@ export function useChat(user: string, room: Draft["room"]) {
     mutationFn: (d: Draft) => chat.send(d.room, d.body, d.id),
     retry: 1,
     onSuccess: (_, d) => {
+      persist("");
       edit("");
       setPending(undefined);
       void cache.invalidateQueries({ queryKey: [user, d.room] });
@@ -106,6 +128,7 @@ export function useChat(user: string, room: Draft["room"]) {
     text,
     submit,
     edit: (value: string) => {
+      persist(value);
       edit(value);
       setPending(undefined);
       send.reset();

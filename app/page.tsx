@@ -2,20 +2,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
-import {
-  Hash,
-  Gamepad2,
-  Music2,
-  ArrowUp,
-  LogOut,
-  MessageCircle,
-  HardDrive,
-  Cloud,
-} from "lucide-react";
-import { useAccount, useChat, useRoom } from "../src/presentation/useChat";
+import { ArrowUp, LogOut, MessageCircle, HardDrive, Cloud } from "lucide-react";
+import { useAccount, useChat } from "../src/presentation/useChat";
 import { rooms, type Draft } from "../src/domain/chat";
 import { Button } from "../src/presentation/button";
-const icons = [Hash, Music2, Gamepad2];
+import { Community } from "../src/presentation/Community";
 const ideas = [
   ["Qual foi a melhor parte do seu dia?", "O que vocês estão fazendo hoje?"],
   ["Que música está no repeat?", "Me indiquem um álbum!"],
@@ -48,7 +39,17 @@ function Landscape() {
     </svg>
   );
 }
-function Conversation({ user, room }: { user: string; room: Draft["room"] }) {
+function Conversation({
+  user,
+  room,
+  title,
+  nickname,
+}: {
+  title: string;
+  nickname: string;
+  user: string;
+  room: Draft["room"];
+}) {
   const { query, text, edit, send, submit } = useChat(user, room);
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -75,9 +76,14 @@ function Conversation({ user, room }: { user: string; room: Draft["room"] }) {
           >
             <Landscape />
             <h1>Comece a conversa</h1>
-            <p>Envie a primeira mensagem em #{room}.</p>
+            <p>Envie a primeira mensagem em #{title}.</p>
             <div className="ideas">
-              {ideas[rooms.indexOf(room)].map((s) => (
+              {ideas[
+                Math.max(
+                  0,
+                  rooms.findIndex((r) => r === title),
+                )
+              ].map((s) => (
                 <Button
                   key={s}
                   variant="ghost"
@@ -100,7 +106,7 @@ function Conversation({ user, room }: { user: string; room: Draft["room"] }) {
             </span>
             <div>
               <strong>
-                {m.author === user ? "Você" : m.author.slice(0, 8)}
+                {m.author === user ? nickname : m.author.slice(0, 8)}
               </strong>{" "}
               <time>
                 {new Date(m.created).toLocaleString("pt-BR", {
@@ -126,7 +132,7 @@ function Conversation({ user, room }: { user: string; room: Draft["room"] }) {
         <input
           ref={input}
           aria-label="Mensagem"
-          placeholder={"Mensagem em #" + room}
+          placeholder={"Mensagem em #" + title}
           maxLength={2000}
           readOnly={send.isPending}
           value={text}
@@ -142,7 +148,7 @@ function Conversation({ user, room }: { user: string; room: Draft["room"] }) {
 function Home() {
   const { user, invalid, notice, login, logout, address, verify, reset } =
     useAccount();
-  const { room, select } = useRoom();
+
   return (
     <main>
       <header>
@@ -218,25 +224,17 @@ function Home() {
           <p role="status">{notice}</p>
         </div>
       ) : (
-        <>
-          <nav aria-label="Canais">
-            {rooms.map((r, i) => {
-              const Icon = icons[i];
-              return (
-                <Button
-                  key={r}
-                  variant="ghost"
-                  aria-pressed={room === r}
-                  onClick={() => select(r)}
-                >
-                  <Icon size={18} />
-                  {r}
-                </Button>
-              );
-            })}
-          </nav>
-          <Conversation key={user + room} room={room} user={user} />
-        </>
+        <Community key={user} user={user}>
+          {(room, title, nickname) => (
+            <Conversation
+              key={user + room}
+              user={user}
+              room={room}
+              title={title}
+              nickname={nickname}
+            />
+          )}
+        </Community>
       )}
     </main>
   );

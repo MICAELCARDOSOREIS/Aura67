@@ -1,0 +1,17 @@
+import { expect, it } from "vitest";
+import { changeLocal, initial, validate } from "./community";
+it("separa canais de mesmo nome em servidores distintos", () => {
+  const a = changeLocal(initial, validate("create", "Um"));
+  const b = changeLocal(a.data, validate("create", "Dois"));
+  expect(b.data.channels.filter((c) => c.name === "geral")).toHaveLength(3);
+  const c = changeLocal(b.data, validate("channel", "sala", a.id));
+  expect(c.data.channels.find((r) => r.id === c.id)?.space_id).toBe(a.id);
+  expect(() =>
+    changeLocal(c.data, validate("channel", "sala", a.id)),
+  ).toThrow();
+  expect(() => changeLocal(initial, validate("invite", "", a.id))).toThrow();
+});
+it("rejeita ID inválido e nomes vazios", () => {
+  expect(() => validate("join", "x")).toThrow();
+  expect(() => validate("create", "  ")).toThrow();
+});

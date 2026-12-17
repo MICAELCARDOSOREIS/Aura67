@@ -1,7 +1,7 @@
 import { z } from "zod";
 export const rooms = ["geral", "música", "jogos"] as const;
 const draft = z.object({
-  room: z.enum(rooms),
+  room: z.union([z.enum(rooms), z.uuid()]),
   body: z.string().trim().min(1).max(2000),
   id: z.uuid(),
 });
@@ -17,6 +17,6 @@ export class Chat {
     await this.repo.save(draft.parse({ room, body, id }));
   }
   history(room: string) {
-    return this.repo.list(z.enum(rooms).parse(room));
+    return this.repo.list(z.union([z.enum(rooms), z.uuid()]).parse(room));
   }
 }
