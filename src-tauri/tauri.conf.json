@@ -5,6 +5,6 @@
  "identifier":"app.aura1000.desktop",
  "build":{"beforeDevCommand":"npm run dev","devUrl":"http://localhost:3000","beforeBuildCommand":"npm run build","frontendDist":"../out"},
  "app":{"windows":[{"title":"aura1000","width":1180,"height":780,"minWidth":360,"minHeight":540}],
- "security":{"csp":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'"}},
+ "security":{"csp":"default-src 'self'; script-src 'self' https://www.youtube.com; frame-src https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'"}},
  "bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.ico"],"windows":{"nsis":{"installMode":"currentUser"}}}
 }

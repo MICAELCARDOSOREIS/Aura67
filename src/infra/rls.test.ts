@@ -82,6 +82,26 @@ create publication supabase_realtime;`);
     expect(await read(dm)).toBe(0);
     await expect(post(dm)).rejects.toThrow();
     expect(await read(room)).toBe(0);
+    // Fila compartilhada
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170003_music.sql", "utf8"),
+    );
+    const add = () => db.query("select playlist($1,'abc12345678')", [room]);
+    await as(c);
+    await expect(add()).rejects.toThrow(/Acesso negado/);
+    await as(a);
+    await add();
+    await add();
+    await as(b);
+    await db.query("select playlist($1,null,0)", [room]);
+    await db.query("select playlist($1,null,0)", [room]);
+    expect(
+      (await db.query("select revision,cardinality(videos) as size from music"))
+        .rows,
+    ).toEqual([{ revision: 1, size: 1 }]);
+    await as(c);
+    expect((await db.query("select * from music")).rows).toEqual([]);
   } finally {
     await db.close();
   }

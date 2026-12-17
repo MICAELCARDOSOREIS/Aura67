@@ -239,3 +239,20 @@ dialog p {
     max-width: 75%;
   }
 }
+.music {
+  align-self: center;
+  color: #d4c0ff;
+  width: min(100%, 500px);
+  text-align: center;
+}
+.queue {
+  overflow: auto;
+  max-height: 40dvh;
+}
+.queue form {
+  margin: 0 0 10px;
+}
+.queue ol {
+  font-size: 13px;
+  padding: 8px;
+}
