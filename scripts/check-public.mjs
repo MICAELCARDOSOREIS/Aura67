@@ -11,6 +11,7 @@ const secrets = Object.entries(process.env)
           "CLOUDFLARE_API_TOKEN",
           "YOUTUBE_API_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
+          "SUPABASE_SECRET_KEY",
         ].includes(k)),
   )
   .map(([, v]) => v);
