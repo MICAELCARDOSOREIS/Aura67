@@ -1,0 +1,2 @@
+# Comunidades e conversas privadas
+Segundo work/active/aura1000.md e reference/Guia de Stacks e Arquiteturas.md, preservar exportação estática e separar adaptadores. Manter canais originais, criar servidores com canal geral, restringir administração ao dono, limitar convite a um uso por 24 horas e permitir mensagens diretas apenas após aceite de amizade. Testar com três identidades no PostgreSQL. Dados locais e remotos permanecem separados.

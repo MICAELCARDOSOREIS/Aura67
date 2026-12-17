@@ -36,6 +36,35 @@ create publication supabase_realtime;`);
         "insert into messages(id,room,body) values(gen_random_uuid(),'geral','oi')",
       ),
     ).rejects.toThrow(/row-level security/);
+    // Integração de comunidades
+ const c=crypto.randomUUID()
+ await db.exec(`reset role;insert into auth.users values ('${c}')`)
+ await db.exec(readFileSync('supabase/migrations/202612170002_spaces.sql','utf8'))
+ const as=async(id:string)=>db.exec(`set role authenticated;set test.uid='${id}'`)
+ const rpc=async(op:string,target:string|null=null)=>(await db.query<{result:string}>("select manage_space($1,'Aurora',$2) as result",[op,target])).rows[0].result
+ const post=async(room:string)=>db.query("insert into messages(id,room,body) values(gen_random_uuid(),$1,'segredo')",[room])
+ const read=async(room:string)=>(await db.query('select * from messages where room=$1',[room])).rows.length
+ await as(a)
+ const space=await rpc('create'),room=await rpc('channel',space),token=await rpc('invite',space)
+ await post(room)
+ await rpc('request',b)
+ await expect(rpc('accept',b)).rejects.toThrow()
+ await as(b)
+ expect(await read(room)).toBe(0)
+ await expect(post(room)).rejects.toThrow()
+ await rpc('join',token)
+ expect(await read(room)).toBe(1)
+ await expect(rpc('invite',space)).rejects.toThrow()
+ await expect(rpc('channel',space)).rejects.toThrow()
+ const dm=await rpc('accept',a)
+ await post(dm)
+ await as(a)
+ expect(await read(dm)).toBe(1)
+ await as(c)
+ await expect(rpc('join',token)).rejects.toThrow()
+ expect(await read(dm)).toBe(0)
+ await expect(post(dm)).rejects.toThrow()
+ expect(await read(room)).toBe(0)
   } finally {
     await db.close();
   }
