@@ -56,6 +56,17 @@ function Conversation({
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const last = query.data?.at(-1);
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const refresh = () => setOnline(navigator.onLine);
+    refresh();
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    return () => {
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", refresh);
+    };
+  }, []);
   const shouldStick = useRef(true);
   const [unread, setUnread] = useState(false);
   useEffect(() => {
@@ -71,6 +82,9 @@ function Conversation({
   return (
     <section>
       {user !== "local" && <Call room={room} />}
+      {user !== "local" && !online && (
+        <p className="connection-banner" role="status">Sem conexão com a internet. Suas mensagens não serão enviadas até a conexão voltar.</p>
+      )}
       <Music user={user} room={room} />
       <div
         ref={feed}
@@ -178,7 +192,7 @@ function Conversation({
           value={text}
           onChange={(e) => edit(e.target.value)}
         />
-        <Button aria-label="Enviar mensagem" disabled={!text.trim() || send.isPending}>
+        <Button aria-label="Enviar mensagem" disabled={!text.trim() || send.isPending || (user !== "local" && !online)}>
           <ArrowUp size={20} />
         </Button>
       </form>
