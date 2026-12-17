@@ -256,3 +256,6 @@ dialog p {
   font-size: 13px;
   padding: 8px;
 }
+dialog.call {
+  width: min(96vw, 1100px);
+}

@@ -1,0 +1,41 @@
+import { it, expect, vi } from "vitest";
+import { handle } from "../../supabase/functions/call/index.js";
+const room = crypto.randomUUID();
+const config: Record<string, string> = {
+  SUPABASE_URL: "https://example.invalid",
+  SUPABASE_ANON_KEY: "public",
+  CALL_ROOMS: JSON.stringify({ [room]: "meeting" }),
+  CF_ACCOUNT_ID: "account",
+  CF_APP_ID: "app",
+  CF_GUEST_PRESET: "guest",
+  CLOUDFLARE_API_TOKEN: "private",
+};
+const request = () =>
+  new Request("https://example.invalid", {
+    method: "POST",
+    headers: { authorization: "Bearer test" },
+    body: JSON.stringify({ room, preset_name: "admin" }),
+  });
+it("não chama a Cloudflare se a política bloquear o canal", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: "user" }))
+    .mockResolvedValueOnce(Response.json([]));
+  expect((await handle(request(), (k: string) => config[k], send)).status).toBe(
+    403,
+  );
+  expect(send).toHaveBeenCalledTimes(2);
+});
+it("ignora o cargo enviado pelo navegador e devolve só o token de participante", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: "user" }))
+    .mockResolvedValueOnce(Response.json([{ id: room }]))
+    .mockResolvedValueOnce(Response.json({ data: { token: "guest-token" } }));
+  const result = await handle(request(), (k: string) => config[k], send);
+  expect(await result.json()).toEqual({ token: "guest-token" });
+  expect(JSON.parse(send.mock.calls[2][1].body)).toEqual({
+    custom_participant_id: "user",
+    preset_name: "guest",
+  });
+});

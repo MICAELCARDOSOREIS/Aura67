@@ -1,5 +1,6 @@
 "use client";
 import { Music } from "../src/presentation/Music";
+import { Call } from "../src/presentation/Call";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
@@ -61,6 +62,7 @@ function Conversation({
   }, [last?.id]);
   return (
     <section>
+      {user !== "local" && <Call room={room} />}
       <Music user={user} room={room} />
       <div ref={feed} className="feed" role="log" aria-label="Mensagens">
         {query.isPending ? (

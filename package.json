@@ -10,7 +10,8 @@
     "test:e2e": "playwright test",
     "db:check": "node scripts/database.mjs",
     "db:apply": "node scripts/database.mjs --apply",
-    "postbuild": "node scripts/check-public.mjs"
+    "postbuild": "node scripts/check-public.mjs",
+    "calls:prepare": "node scripts/sdk.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

@@ -1,6 +1,6 @@
 # aura1000
 
-Primeiro incremento de comunicação por texto. Next.js, React, TypeScript, Tailwind, Motion, botão adaptado do padrão shadcn/ui com CVA, Zustand, TanStack Query e Zod. Veja a especificação em specs/001-chat e os ADRs em docs/adr.
+Comunidades, mensagens e fila de música em desenvolvimento. Veja [ativação e limites](docs/operacao.md). Next.js, React, TypeScript, Tailwind, Motion, botão adaptado do padrão shadcn/ui com CVA, Zustand, TanStack Query e Zod. Veja a especificação em specs/001-chat e os ADRs em docs/adr.
 
 ## Executar
 
@@ -8,7 +8,7 @@ Com Node 24, use `npm ci --ignore-scripts` e `npm run dev`. Abra http://localhos
 
 ## Configurar a comunidade privada
 
-Em projeto Supabase de teste, aplique a migração de supabase/migrations uma vez. Cadastre as contas pelo painel e insira os UUIDs autorizados em public.members(user_id). Configure o modelo de e-mail Magic Link com {{ .Token }} para digitação do código no app. Copie .env.example para .env.local e preencha URL e chave publicável. Nunca coloque service_role ou segredos no cliente. Refaça o build após alterações.
+Em projeto Supabase de teste, siga docs/operacao.md para aplicar as migrações. Insira em public.members(user_id) os UUIDs autorizados a acessar os três canais originais. Configure o modelo de e-mail Magic Link com {{ .Token }} para digitação do código no app. Copie .env.example para .env.local e preencha URL e chave publicável. Para migrações locais, configure também DATABASE_URL. Nunca coloque service_role ou segredos no cliente. Refaça o build após alterações.
 
 O adaptador usa Postgres Changes e consulta periódica de 30 segundos. Para homologação, use duas contas autorizadas e uma sem acesso. Verifique envio, queda e retorno de conexão, reenvio, isolamento de canais e saída da conta. PGlite testa a migração com auth.uid() de teste e não valida a infraestrutura Supabase.
 
@@ -28,10 +28,9 @@ Antes de distribuir, versionar Cargo.lock gerado, testar em Windows limpo, verif
 
 ## Próximas etapas
 
-1. Homologar Auth e Realtime, corrigir recuperação de rascunhos, adicionar servidores, canais dinâmicos, cargos, convites, perfis, amigos, mensagens privadas e notificações.
-2. Implementar backend seguro para Cloudflare RealtimeKit, consentimento revogável na gravação e compartilhamento, qualidade adaptativa e R2. Testar permissões de mídia no WebView2 e navegador.
-3. Sincronizar fila pelo YouTube IFrame e Data API. Medir demanda para Upstash, retentativas persistentes e DLQ.
-4. Integrar Sentry e OpenTelemetry com remoção de conteúdo privado, testes de carga de chat, acessibilidade, assinatura Windows e implantação Vercel.
+1. Validar o fluxo conectado, ampliar cargos e notificações e testar recuperação de sessão.
+2. Homologar RealtimeKit e implementar consentimento, R2 e YouTube Data API.
+3. Medir carga de mensagens, integrar monitoramento, validar acessibilidade, empacotar e assinar Windows e implantar na Vercel.
 
 ## Referências
 [Next PWA](https://nextjs.org/docs/app/guides/progressive-web-apps) · [Tauri e Next](https://v2.tauri.app/start/frontend/nextjs/) · [Windows NSIS](https://v2.tauri.app/distribute/windows-installer/) · [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Realtime](https://supabase.com/docs/guides/realtime/postgres-changes)
