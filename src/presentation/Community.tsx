@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Hash, Music2, Gamepad2, SlidersHorizontal } from "lucide-react";
 import { Button } from "./button";
 import { useCommunity } from "./useCommunity";
@@ -60,8 +61,9 @@ export function Community({
       <p>Carregando canais…</p>
     );
   return (
-    <>
-      <div className="toolbar">
+    <div className="community-shell">
+      <aside className="toolbar" aria-label="Navegação da comunidade">
+        <div className="community-heading"><span>ESPAÇOS E CANAIS</span></div>
         <select
           aria-label="Servidor"
           value={vm.space?.id ?? "dm"}
@@ -103,7 +105,7 @@ export function Community({
           <SlidersHorizontal size={19} />
           {vm.incoming.length || null}
         </Button>
-      </div>
+      </aside>
       <dialog ref={modal} aria-label="Gerenciar comunidade">
         <div className="flex justify-between items-center">
           <b>Comunidade</b>
@@ -158,6 +160,7 @@ export function Community({
           </>
         )}
       </dialog>
+      <motion.div className="community-content" key={vm.active?.id ?? "empty"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
       {vm.active ? (
         children(
           vm.active.id,
@@ -173,6 +176,7 @@ export function Community({
           </Button>
         </div>
       )}
-    </>
+      </motion.div>
+    </div>
   );
 }
