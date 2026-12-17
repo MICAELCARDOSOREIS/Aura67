@@ -1,0 +1,1 @@
+Trabalhe em português na develop. Antes de mudanças consulte om search, expand e recall. Leia specs e ADRs. Preserve View, ViewModel, casos de uso e infraestrutura separados. Valide com npm test, npm run build, npm run typecheck e npm run test:e2e. Para Windows valide também cargo tauri build --bundles nsis. Registre decisões e resultados no cofre.
