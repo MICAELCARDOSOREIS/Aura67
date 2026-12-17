@@ -1,0 +1,64 @@
+import type { Message, Draft } from "../domain/chat";
+let db: Promise<IDBDatabase> | undefined;
+function open() {
+  return (db ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("aura1000", 1);
+    req.onupgradeneeded = () =>
+      req.result
+        .createObjectStore("messages", { keyPath: "id" })
+        .createIndex("history", ["room", "created"]);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      db = undefined;
+      reject(req.error);
+    };
+  }));
+}
+export const local = {
+  async save(d: Draft) {
+    const conn = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = conn.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages"),
+        existing = store.get(d.id);
+      existing.onsuccess = () => {
+        if (!existing.result)
+          store.add({
+            ...d,
+            author: "local",
+            created: new Date().toISOString(),
+          });
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    const bus = new BroadcastChannel("aura1000");
+    bus.postMessage(d.room);
+    bus.close();
+  },
+  async list(room: string) {
+    const conn = await open();
+    return new Promise<Message[]>((resolve, reject) => {
+      const rows: Message[] = [];
+      const req = conn
+        .transaction("messages")
+        .objectStore("messages")
+        .index("history")
+        .openCursor(IDBKeyRange.bound([room, ""], [room, "~"]), "prev");
+      req.onsuccess = () => {
+        const c = req.result;
+        if (!c || rows.length === 100) return resolve(rows.reverse());
+        rows.push(c.value);
+        c.continue();
+      };
+      req.onerror = () => reject(req.error);
+    });
+  },
+  watch(room: string, refresh: () => void) {
+    const bus = new BroadcastChannel("aura1000");
+    bus.onmessage = (e) => {
+      if (e.data === room) refresh();
+    };
+    return () => bus.close();
+  },
+};

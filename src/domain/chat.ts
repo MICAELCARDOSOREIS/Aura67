@@ -1,0 +1,22 @@
+import { z } from "zod";
+export const rooms = ["geral", "música", "jogos"] as const;
+const draft = z.object({
+  room: z.enum(rooms),
+  body: z.string().trim().min(1).max(2000),
+  id: z.uuid(),
+});
+export type Draft = z.infer<typeof draft>;
+export type Message = Draft & { author: string; created: string };
+export interface Repository {
+  save(d: Draft): Promise<void>;
+  list(room: string): Promise<Message[]>;
+}
+export class Chat {
+  constructor(private repo: Repository) {}
+  async send(room: string, body: string, id: string) {
+    await this.repo.save(draft.parse({ room, body, id }));
+  }
+  history(room: string) {
+    return this.repo.list(z.enum(rooms).parse(room));
+  }
+}
