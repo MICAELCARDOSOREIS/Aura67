@@ -85,6 +85,14 @@ export function useChat(user: string, room: Draft["room"]) {
       return "";
     }
   });
+  useEffect(() => {
+    try {
+      edit(sessionStorage.getItem(key) ?? "");
+    } catch {
+      edit("");
+    }
+    setPending(undefined);
+  }, [key]);
   function persist(value: string) {
     try {
       if (value) sessionStorage.setItem(key, value);
@@ -98,6 +106,7 @@ export function useChat(user: string, room: Draft["room"]) {
     queryKey: [user, room],
     queryFn: () => chat.history(room),
     refetchInterval: user === "local" ? false : 30000,
+    refetchOnReconnect: true,
     retry: 2,
   });
   useEffect(
