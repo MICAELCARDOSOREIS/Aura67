@@ -305,3 +305,53 @@ button:disabled { cursor: not-allowed; opacity: .55; }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Community navigation: persistent sidebar on desktop, horizontal channels on mobile. */
+.community-shell { display: flex; flex: 1; min-height: 0; gap: 18px; }
+.community-heading { display: none; font-size: 10px; font-weight: 750; letter-spacing: .14em; color: #aa9cbf; }
+.community-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+@media (min-width: 801px) {
+  .community-shell > .toolbar {
+    flex: 0 0 238px;
+    min-width: 0;
+    margin: 16px 0 18px;
+    padding: 18px 12px;
+    background: linear-gradient(155deg, #211b30, #17141f 70%);
+    border: 1px solid #ffffff13;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .community-heading { display: block; padding: 0 8px; }
+  .community-shell .toolbar select { max-width: none; width: 100%; }
+  .community-shell .toolbar nav {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .community-shell .toolbar nav button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 11px;
+    padding: 12px;
+  }
+  .community-shell .toolbar nav button[aria-pressed="true"] {
+    background: #65469d55;
+    box-shadow: inset 3px 0 #bc96ff;
+  }
+  .community-shell .toolbar > button:last-child {
+    margin-top: auto;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 800px) {
+  .community-shell { flex-direction: column; gap: 0; }
+  .community-shell > .toolbar { flex-shrink: 0; }
+}
