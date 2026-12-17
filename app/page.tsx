@@ -56,15 +56,36 @@ function Conversation({
   const feed = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const last = query.data?.at(-1);
+  const shouldStick = useRef(true);
+  const [unread, setUnread] = useState(false);
   useEffect(() => {
     const el = feed.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [last?.id]);
+    if (!el) return;
+    if (shouldStick.current) {
+      el.scrollTop = el.scrollHeight;
+      setUnread(false);
+    } else if (last) {
+      setUnread(true);
+    }
+  }, [last?.id, last]);
   return (
     <section>
       {user !== "local" && <Call room={room} />}
       <Music user={user} room={room} />
-      <div ref={feed} className="feed" role="log" aria-label="Mensagens">
+      <div
+        ref={feed}
+        className="feed"
+        role="log"
+        aria-label="Mensagens"
+        aria-live="polite"
+        aria-relevant="additions"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          shouldStick.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+          if (shouldStick.current) setUnread(false);
+        }}
+      >
         {query.isPending ? (
           <p>Carregando conversas…</p>
         ) : query.isError ? (
@@ -104,7 +125,7 @@ function Conversation({
           </motion.div>
         )}
         {query.data?.map((m) => (
-          <article key={m.id}>
+          <article key={m.id} className={m.author === user ? "message message-own" : "message"}>
             <span className="avatar">
               {m.author === user ? "V" : m.author.slice(0, 2)}
             </span>
@@ -112,7 +133,7 @@ function Conversation({
               <strong>
                 {m.author === user ? nickname : m.author.slice(0, 8)}
               </strong>{" "}
-              <time>
+              <time dateTime={m.created}>
                 {new Date(m.created).toLocaleString("pt-BR", {
                   dateStyle: "short",
                   timeStyle: "short",
@@ -123,10 +144,25 @@ function Conversation({
           </article>
         ))}
       </div>
+      {unread && (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            const el = feed.current;
+            if (el) el.scrollTop = el.scrollHeight;
+            shouldStick.current = true;
+            setUnread(false);
+          }}
+        >
+          Novas mensagens ↓
+        </Button>
+      )}
+      {send.isPending && <p className="send-status" role="status">Enviando mensagem…</p>}
       {send.isError && (
-        <p role="alert">Envio não confirmado. Tente novamente.</p>
+        <p role="alert">Envio não confirmado. Revise sua conexão e tente enviar novamente.</p>
       )}
       <form
+        className="message-composer"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -142,7 +178,7 @@ function Conversation({
           value={text}
           onChange={(e) => edit(e.target.value)}
         />
-        <Button aria-label="Enviar" disabled={!text.trim() || send.isPending}>
+        <Button aria-label="Enviar mensagem" disabled={!text.trim() || send.isPending}>
           <ArrowUp size={20} />
         </Button>
       </form>
