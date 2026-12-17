@@ -1,4 +1,5 @@
 import pg from "pg";
+import { getCACertificates } from "node:tls";
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { loadEnvFile } from "node:process";
@@ -44,7 +45,14 @@ const db = new pg.Client({
   user: destination.username,
   password: decodeURIComponent(url.password),
   database: "postgres",
-  ssl: { rejectUnauthorized: true },
+  ssl: {
+    rejectUnauthorized: true,
+    servername: destination.hostname,
+    ca: [
+      ...getCACertificates("default"),
+      await readFile(new URL("./supabase-roots.pem", import.meta.url), "utf8"),
+    ],
+  },
   connectionTimeoutMillis: 8000,
 });
 try {
