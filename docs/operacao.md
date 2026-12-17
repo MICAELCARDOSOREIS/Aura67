@@ -1,7 +1,7 @@
 # Ativação dos serviços
 
 ## Banco e autenticação
-Use .env.local com permissão 600. DATABASE_URL é restrita aos scripts no computador de desenvolvimento. Use o endereço direto PostgreSQL com senha codificada e TLS verificável. Para certificados privados, configure NODE_EXTRA_CA_CERTS com a CA oficial. Nunca desabilite a validação.
+Use .env.local com permissão 600. DATABASE_URL é restrita aos scripts no computador de desenvolvimento. Use o endereço direto PostgreSQL com senha codificada e TLS verificável. Com a CLI vinculada, os scripts conferem o projeto e usam o pooler de sessão da CLI na porta 5432. A senha continua vindo de DATABASE_URL. Para certificados privados, configure NODE_EXTRA_CA_CERTS com a CA oficial. Nunca desabilite a validação.
 
 1. Execute npm run db:check para validar a conexão e listar pendências. Em banco novo, npm run db:apply executa as três migrações em uma transação e registra os hashes no esquema aura_internal. Em banco com migrações aplicadas manualmente, reconcilie o histórico antes. Não misture o script com outro gerenciador de migrações.
 2. Habilite OTP por e-mail com {{ .Token }} no modelo. Se o cadastro estiver liberado, novos usuários podem criar servidores próprios. O acesso aos canais originais depende de public.members. O cadastro não concede esse acesso.
