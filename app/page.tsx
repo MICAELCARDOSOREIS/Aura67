@@ -184,7 +184,7 @@ function Home() {
       ) : !user ? (
         <div className="welcome">
           <Landscape />
-          <h1>Entre na comunidade</h1>
+          <h1>Entre ou crie sua conta</h1>
           {address ? (
             <form
               key="otp"
@@ -217,7 +217,7 @@ function Home() {
                 name="email"
                 type="email"
                 aria-label="E-mail"
-                placeholder="Seu e-mail cadastrado"
+                placeholder="Seu e-mail"
                 required
               />
               <Button>Receber código</Button>

@@ -32,7 +32,7 @@ export function useAccount() {
     try {
       const result = await client!.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: false },
+        options: { shouldCreateUser: true },
       });
       if (!result.error) setAddress(email);
       tell(

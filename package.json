@@ -7,7 +7,10 @@
     "start": "python3 -m http.server 4173 --bind 127.0.0.1 --directory out",
     "test": "vitest run src",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:check": "node scripts/database.mjs",
+    "db:apply": "node scripts/database.mjs --apply",
+    "postbuild": "node scripts/check-public.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
@@ -28,6 +31,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "pg": "8.23.1",
     "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
