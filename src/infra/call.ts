@@ -1,6 +1,7 @@
 import type { ShareMode } from "../domain/call";
 import { directCall, type Device, type MediaState } from "./directCall";
 import { client } from "./container";
+import type {} from "@cloudflare/realtimekit-ui";
 type SDK = typeof import("@cloudflare/realtimekit").default;
 export type CallSession = {
   ui: HTMLElement;
