@@ -1,0 +1,51 @@
+name: Manter Supabase ativo
+
+# O plano gratuito do Supabase pausa o projeto após dias sem atividade.
+# Este workflow faz uma requisição leve e pública a cada 2 dias para
+# registrar atividade e o projeto não cair. Sem nenhuma chave secreta:
+# usa só o endpoint público de health e, se a variável pública já
+# configurada no repositório existir, a raiz REST com a chave publicável.
+
+on:
+  schedule:
+    - cron: "0 12 */2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manter-supabase-ativo
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    name: Ping no Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Registrar atividade no projeto
+        run: |
+          set -euo pipefail
+          base="${SUPABASE_URL:-https://ikfaayanhykdusikfnku.supabase.co}"
+          base="${base%/}"
+          if [ -z "${SUPABASE_PUBLISHABLE_KEY:-}" ]; then
+            echo "::error::Variável NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY não configurada no repositório (Settings > Secrets and variables > Actions > Variables). Sem ela o Supabase responde 401 e o ping não registra atividade."
+            exit 1
+          fi
+          echo "Ping em $base"
+          curl --retry 3 --retry-delay 10 --retry-all-errors \
+            --connect-timeout 10 --max-time 20 -fsS \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            "$base/auth/v1/health"
+          echo
+          curl --retry 3 --retry-delay 10 --retry-all-errors \
+            --connect-timeout 10 --max-time 20 -fsS \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            "$base/rest/v1/" > /dev/null
+          echo "REST respondeu OK"
+          echo "Supabase ativo."
