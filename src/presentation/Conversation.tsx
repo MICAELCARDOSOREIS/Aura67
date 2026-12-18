@@ -48,6 +48,8 @@ export function Conversation({
   musicOpen,
   toggleMusic,
   composerRef,
+  onInvite,
+  onCreateChannel,
 }: {
   title: string;
   nickname: string;
@@ -59,6 +61,8 @@ export function Conversation({
   musicOpen: boolean;
   toggleMusic: () => void;
   composerRef?: RefObject<HTMLTextAreaElement | null>;
+  onInvite?: () => void;
+  onCreateChannel?: () => void;
 }) {
   const { query, text, edit, send, submit, change, remove, upload, download } =
     useChat(user, room);
@@ -96,10 +100,22 @@ export function Conversation({
     return () => document.removeEventListener("keydown", keys);
   }, [panel, musicOpen, toggleMusic]);
   const [filter, setFilter] = useState("");
+  const [authorFilter, setAuthorFilter] = useState("");
+  const [dateFilter, setDateFilter] = useState<"all" | "today" | "week">("all");
   const term = filter.trim().toLocaleLowerCase("pt-BR");
-  const visible = query.data?.filter((m) =>
-    m.body.toLocaleLowerCase("pt-BR").includes(term),
-  );
+  const filtering = !!term || !!authorFilter || dateFilter !== "all";
+  const visible = query.data?.filter((m) => {
+    if (term && !m.body.toLocaleLowerCase("pt-BR").includes(term)) return false;
+    if (authorFilter && m.author !== authorFilter) return false;
+    if (dateFilter !== "all") {
+      const at = new Date(m.created).getTime();
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const limit = dateFilter === "today" ? start.getTime() : start.getTime() - 6 * 86400000;
+      if (at < limit) return false;
+    }
+    return true;
+  });
   const authorName = (id: string) =>
     id === user
       ? nickname
@@ -197,7 +213,7 @@ export function Conversation({
           )}
           <label className="channel-search relative ml-2 flex min-w-0 items-center gap-2">
             <input
-              className="min-h-8 min-w-0 rounded-md border border-white/10 bg-canvas px-2 text-ink placeholder:text-quiet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#77caff]"
+              className="min-h-8 w-28 min-w-0 rounded-md border border-white/10 bg-input px-2 text-ink transition-[width] placeholder:text-faint focus:w-48 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[800px]:w-20 max-[800px]:focus:w-32"
               type="search"
               onKeyDown={(e) => {
                 if (e.key === "Escape") {
@@ -217,18 +233,45 @@ export function Conversation({
       </div>
       <div className="chat-body relative flex min-w-0 min-h-0 flex-1">
         <div className="chat-stream flex min-w-0 min-h-0 flex-1 flex-col">
-          {term && (
-            <div className="search-summary flex items-center justify-between gap-2 bg-surface px-4 py-1 text-sm text-muted" role="status">
+          {filtering && (
+            <div className="search-summary flex flex-wrap items-center gap-2 bg-sidebar px-4 py-1.5 text-sm text-muted" role="status">
               <span>
                 {visible?.length === 1
                   ? "1 resultado"
                   : (visible?.length ?? 0) + " resultados"}{" "}
                 nas mensagens carregadas
               </span>
+              <select
+                aria-label="Filtrar por autor"
+                className="min-h-8 rounded-md bg-input px-2 text-sm text-ink"
+                value={authorFilter}
+                onChange={(e) => setAuthorFilter(e.target.value)}
+              >
+                <option value="">Todos os autores</option>
+                {members.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filtrar por data"
+                className="min-h-8 rounded-md bg-input px-2 text-sm text-ink"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)}
+              >
+                <option value="all">Qualquer data</option>
+                <option value="today">Hoje</option>
+                <option value="week">Últimos 7 dias</option>
+              </select>
               <button
-                aria-label="Limpar busca"
+                className="icon-btn"
+                aria-label="Limpar busca e filtros"
+                title="Limpar busca e filtros"
                 onClick={() => {
                   setFilter("");
+                  setAuthorFilter("");
+                  setDateFilter("all");
                   input.current?.focus();
                 }}
               >
@@ -256,10 +299,10 @@ export function Conversation({
                   Falha na leitura. Tentar novamente
                 </Button>
               ) : null}
-              {query.isSuccess && term && visible?.length === 0 && (
+              {query.isSuccess && filtering && visible?.length === 0 && (
                 <p role="status">Nenhuma mensagem encontrada.</p>
               )}
-              {query.isSuccess && !term && query.data && query.data.length < 100 && (
+              {query.isSuccess && !filtering && query.data && query.data.length < 100 && (
                 <div
                   className={
                     query.data.length ? "welcome" : "welcome empty-channel"
@@ -278,6 +321,27 @@ export function Conversation({
                       ? "Este é o início da sua conversa com " + title + "."
                       : "Este é o início do canal #" + title + "."}
                   </p>
+                  {query.data.length === 0 && !direct && (onInvite || onCreateChannel) && (
+                    <ol className="mx-auto mt-5 grid max-w-md gap-2 text-left" aria-label="Primeiros passos">
+                      <li className="onboarding-step">
+                        <span aria-hidden="true">1.</span> Convide pessoas para a comunidade
+                        {onInvite && (
+                          <Button onClick={onInvite}>Convidar</Button>
+                        )}
+                      </li>
+                      <li className="onboarding-step">
+                        <span aria-hidden="true">2.</span> Crie canais para cada assunto
+                        {onCreateChannel && (
+                          <Button variant="ghost" onClick={onCreateChannel}>
+                            Novo canal
+                          </Button>
+                        )}
+                      </li>
+                      <li className="onboarding-step">
+                        <span aria-hidden="true">3.</span> Envie a primeira mensagem aqui embaixo
+                      </li>
+                    </ol>
+                  )}
                   {query.data.length === 0 && (
                     <>
                       {" "}
@@ -381,7 +445,7 @@ export function Conversation({
                           >
                             ↩
                           </button>
-                          {["👍", "❤️", "😂"].map((emoji) => (
+                          {["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙌", "🥹"].map((emoji) => (
                             <button
                               key={emoji}
                               aria-label={"Reagir " + emoji}
@@ -453,7 +517,9 @@ export function Conversation({
                             </button>
                           )}
                         </div>
-                        <div className="body message-body">
+                        <div
+                          className={`body message-body ${/^[\p{Extended_Pictographic}\uFE0F\u200D\s]{1,12}$/u.test(m.body.trim()) && /\p{Extended_Pictographic}/u.test(m.body) ? "text-[40px] leading-tight" : ""}`}
+                        >
                           {m.body}
                           {m.edited && <small> (editada)</small>}
                         </div>

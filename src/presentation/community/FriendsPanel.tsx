@@ -40,6 +40,12 @@ export function FriendsPanel({
   closeDialog: () => void;
 }) {
   const [selectedPerson, setSelectedPerson] = useState("");
+  const [peopleSearch, setPeopleSearch] = useState("");
+  const visiblePeople = people.filter((person) =>
+    person.nickname
+      .toLocaleLowerCase("pt-BR")
+      .includes(peopleSearch.trim().toLocaleLowerCase("pt-BR")),
+  );
 
   async function copyId() {
     try {
@@ -157,8 +163,19 @@ export function FriendsPanel({
                 vm.requestFriend(selectedPerson, () => setSelectedPerson(""));
               }}
             >
+              <label className="col-span-full" htmlFor="friend-search">
+                Buscar por nome
+              </label>
+              <input
+                id="friend-search"
+                type="search"
+                value={peopleSearch}
+                placeholder="Digite o nome da pessoa"
+                autoComplete="off"
+                onChange={(event) => setPeopleSearch(event.target.value)}
+              />
               <label className="col-span-full" htmlFor="friend-name">
-                Pessoa
+                Pessoa{peopleSearch ? ` (${visiblePeople.length} encontrada${visiblePeople.length === 1 ? "" : "s"})` : ""}
               </label>
               <select
                 id="friend-name"
@@ -171,7 +188,7 @@ export function FriendsPanel({
                 }}
               >
                 <option value="">Escolha uma pessoa</option>
-                {people.map((person) => (
+                {visiblePeople.map((person) => (
                   <option value={person.user_id} key={person.user_id}>
                     {person.nickname} · {person.user_id.slice(0, 8)}
                   </option>

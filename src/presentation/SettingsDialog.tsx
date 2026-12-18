@@ -37,7 +37,7 @@ export function SettingsDialog({
   return (
     <dialog
       ref={dialog}
-      className={`community-dialog fixed inset-0 m-auto overflow-hidden rounded-[20px] border border-line bg-surface-raised p-0 text-ink shadow-[0_8px_24px_#08091040,0_30px_90px_#08091070] ${layout === "wide" ? "community-dialog--wide max-h-[min(92dvh,900px)] w-[min(960px,calc(100vw-32px))]" : "max-h-[88dvh] w-[min(560px,calc(100vw-32px))]"}`}
+      className={`community-dialog fixed inset-0 m-auto flex-col overflow-hidden rounded-[20px] border border-line bg-surface-raised p-0 text-ink shadow-[var(--shadow-modal)] open:flex ${layout === "wide" ? "community-dialog--wide max-h-[min(92dvh,900px)] w-[min(960px,calc(100vw-32px))]" : "max-h-[calc(100dvh-32px)] w-[min(560px,calc(100vw-32px))]"}`}
       aria-labelledby={id}
       onClose={() => {
         setActive(0);
@@ -107,7 +107,7 @@ export function SettingsDialog({
         </div>
       </div>
       <div
-        className="community-sections overflow-auto overscroll-contain bg-surface-raised p-4 max-[480px]:p-2.5"
+        className="community-sections min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-raised p-4 [scrollbar-gutter:stable] max-[480px]:p-2.5"
         ref={scroll}
       >
         {sections.map(({ label, content }, index) => (
@@ -129,7 +129,7 @@ export function SettingsDialog({
         {notice}
       </p>
       {footer && (
-        <div className="settings-footer overflow-auto border-t border-line p-2">
+        <div className="settings-footer flex-none border-t border-line bg-sidebar p-3">
           {footer}
         </div>
       )}

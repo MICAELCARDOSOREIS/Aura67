@@ -74,19 +74,72 @@ export function Profile({
         ) : (
           <strong className="block truncate text-sm">{name}</strong>
         )}
-        <select
-          className="min-h-10 w-full rounded-lg border border-line bg-canvas px-2.5 text-sm text-ink outline-none focus-visible:border-[#aeb6ff] focus-visible:ring-2 focus-visible:ring-[#aeb6ff]/30"
-          aria-label="Status"
-          id={`profile-presence-${user}`}
-          value={vm.presence}
-          disabled={vm.saving}
-          aria-describedby={statusId}
-          onChange={(e) => void vm.save({ presence: e.target.value })}
-        >
-          {["Online", "Ausente", "Ocupado", "Invisível"].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+        {settings ? (
+          <select
+            className="min-h-10 w-full rounded-lg border border-line bg-input px-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent-soft/40"
+            aria-label="Status"
+            id={`profile-presence-${user}`}
+            value={vm.presence}
+            disabled={vm.saving}
+            aria-describedby={statusId}
+            onChange={(e) => void vm.save({ presence: e.target.value })}
+          >
+            {["Online", "Ausente", "Ocupado", "Invisível"].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="flex min-h-6 items-center gap-1.5 rounded-md px-1 text-xs text-quiet transition-colors hover:bg-hover hover:text-white disabled:opacity-50"
+              aria-label={"Status: " + vm.presence + ". Alterar status"}
+              aria-haspopup="menu"
+              title="Alterar status"
+              disabled={vm.saving}
+              popoverTarget={`presence-menu-${user}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-2.5 rounded-full ${vm.presence === "Online" ? "bg-green" : vm.presence === "Ausente" ? "bg-[#faa81a]" : vm.presence === "Ocupado" ? "bg-red" : "bg-faint"}`}
+              />
+              {vm.presence}
+            </button>
+            <div
+              id={`presence-menu-${user}`}
+              popover="auto"
+              role="menu"
+              aria-label="Alterar status"
+              className="w-52 rounded-xl border border-line bg-sidebar p-1.5 shadow-[var(--shadow-pop)]"
+            >
+              {["Online", "Ausente", "Ocupado", "Invisível"].map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={vm.presence === option}
+                  disabled={vm.saving}
+                  className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-muted transition-colors hover:bg-accent-strong hover:text-white aria-checked:text-white"
+                  onClick={(e) => {
+                    void vm.save({ presence: option });
+                    e.currentTarget
+                      .closest<HTMLElement>("[popover]")
+                      ?.hidePopover();
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 flex-none rounded-full ${option === "Online" ? "bg-green" : option === "Ausente" ? "bg-[#faa81a]" : option === "Ocupado" ? "bg-red" : "bg-faint"}`}
+                  />
+                  {option}
+                  {vm.presence === option && (
+                    <span className="ml-auto" aria-hidden="true">✓</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
       <div className={`flex min-w-0 flex-wrap items-center gap-2 text-xs ${settings ? "col-span-full" : "basis-full pl-12"}`} hidden={!vm.saving && !vm.error && !vm.saved}>
         <small

@@ -159,6 +159,8 @@ function Home() {
                 musicOpen={view.musicOpen}
                 toggleMusic={view.toggleMusic}
                 composerRef={view.composerRef}
+                onInvite={view.onInvite}
+                onCreateChannel={view.onCreateChannel}
               />
             )}
           </Community>

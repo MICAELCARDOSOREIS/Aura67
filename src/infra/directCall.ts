@@ -95,8 +95,13 @@ export async function directCall(
     const placeholder = document.createElement("div");
     placeholder.className = "video-placeholder";
     placeholder.setAttribute("aria-live", "polite");
-    placeholder.textContent = `${name} · Câmera desligada`;
-    video.addEventListener("loadeddata", () => {
+    const initial = document.createElement("span");
+    initial.className = "video-placeholder-avatar";
+    initial.textContent = name.slice(0, 1).toUpperCase();
+    const caption = document.createElement("span");
+    caption.textContent = `${name} · Câmera desligada`;
+    placeholder.append(initial, caption);
+    video.addEventListener?.("loadeddata", () => {
       placeholder.hidden = video.videoWidth > 0;
     });
     frame.append(placeholder, video);
@@ -125,7 +130,7 @@ export async function directCall(
       data: RTCDataChannel;
       name: string;
     live: boolean;
-    video: boolean;
+    cameraOn: boolean;
       speaking: boolean;
       pc: RTCPeerConnection;
       view: HTMLVideoElement;
@@ -445,12 +450,12 @@ export async function directCall(
           delete view.dataset.angle;
           view.style.transform = "";
         }
-        p.video = state.video === true;
+        p.cameraOn = state.video === true;
         view.setAttribute("aria-label", p.name);
         const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
         if (placeholder) {
           placeholder.textContent = `${p.name} · ${p.live ? "Tela compartilhada" : "Câmera desligada"}`;
-          placeholder.hidden = p.video || p.live;
+          placeholder.hidden = p.cameraOn || p.live;
         }
         p.speaking = state.speaking === true;
         report();
@@ -464,7 +469,7 @@ export async function directCall(
       data,
       name: "Participante",
       live: false,
-      video: false,
+      cameraOn: false,
       speaking: false,
     });
     report();

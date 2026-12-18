@@ -38,6 +38,8 @@ export type ActiveChannelView = {
   direct: boolean;
   musicOpen: boolean;
   toggleMusic: () => void;
+  onInvite?: () => void;
+  onCreateChannel?: () => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
 };
 
@@ -60,6 +62,17 @@ export function Community({
   const [callActive, setCallActive] = useState(false);
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
+  const [intent, setIntent] = useState<"server" | "channel" | "manage" | "friends">("manage");
+  function openDialog(next: typeof intent, focusId?: string) {
+    setIntent(next);
+    requestAnimationFrame(() => {
+      if (!modal.current?.open) modal.current?.showModal();
+      if (focusId)
+        modal.current
+          ?.querySelector<HTMLInputElement>(focusId)
+          ?.focus();
+    });
+  }
   const [copyNotice, setCopyNotice] = useState("");
   const [friendId, setFriendId] = useState("");
   const { data } = vm.query;
@@ -75,10 +88,7 @@ export function Community({
         "",
         location.pathname + location.search,
       );
-      if (!modal.current?.open) modal.current?.showModal();
-      modal.current
-        ?.querySelector<HTMLInputElement>("#community-join")
-        ?.focus();
+      openDialog("server", "#community-join");
     }
     readLink();
     window.addEventListener("hashchange", readLink);
@@ -181,7 +191,7 @@ export function Community({
             title="Adicionar servidor"
             aria-label="Adicionar servidor"
             aria-haspopup="dialog"
-            onClick={() => modal.current?.showModal()}
+            onClick={() => openDialog("server")}
           >
             <Plus />
           </button>
@@ -191,10 +201,10 @@ export function Community({
             <Button
               variant="ghost"
               className="h-[50px] w-full justify-between text-base text-white [text-shadow:0_1px_3px_#111] hover:bg-[#11122455]"
-              title="Gerenciar comunidade"
-              aria-label="Gerenciar comunidade"
+              title={vm.space ? "Gerenciar comunidade" : "Amigos e conversas"}
+              aria-label={vm.space ? "Gerenciar comunidade" : "Amigos e conversas"}
               aria-haspopup="dialog"
-              onClick={() => modal.current?.showModal()}
+              onClick={() => openDialog(vm.space ? "manage" : "friends")}
             >
               <span>{vm.space?.name ?? "Mensagens diretas"}</span>
               {vm.incoming.length > 0 && <b>{vm.incoming.length}</b>}
@@ -221,6 +231,29 @@ export function Community({
             direct={!vm.space}
             select={vm.select}
           />
+          {vm.space && online && vm.canCreateInvite ? (
+            <div className="px-2 pt-2 max-[800px]:hidden">
+              <Button
+                className="w-full"
+                title="Convidar pessoas para esta comunidade"
+                aria-haspopup="dialog"
+                onClick={() => openDialog("manage")}
+              >
+                Convidar pessoas
+              </Button>
+            </div>
+          ) : !vm.space && online ? (
+            <div className="px-2 pt-2 max-[800px]:hidden">
+              <Button
+                className="w-full"
+                title="Nova conversa"
+                aria-haspopup="dialog"
+                onClick={() => openDialog("friends")}
+              >
+                Nova conversa
+              </Button>
+            </div>
+          ) : null}
           <div className="community-heading flex items-center justify-between px-1.5 pb-0 pt-3 max-[800px]:hidden">
               <button
                 className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
@@ -236,14 +269,7 @@ export function Community({
                 className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
                 title="Adicionar canal"
                 aria-label="Adicionar canal"
-                onClick={() => {
-                  modal.current?.showModal();
-                  const field =
-                    modal.current?.querySelector<HTMLInputElement>(
-                      "#community-channel",
-                    );
-                  field?.focus();
-                }}
+                onClick={() => openDialog("channel", "#community-channel")}
               >
                 <Plus size={18} />
               </button>
@@ -269,9 +295,12 @@ export function Community({
                 <span>{vm.title(c.id)}</span>
               </Button>
             ))}
-            {online && callsEnabled && (
+            {online && callsEnabled && vm.space && (
               <>
-                <strong className="voice-heading">Canais de voz</strong>
+                <span className="voice-heading mt-3 flex items-center gap-1 px-1.5 text-xs font-bold uppercase tracking-[0.035em] text-faint">
+                    <ChevronDown size={15} aria-hidden="true" />
+                    Canais de voz
+                  </span>
                 {vm.channels.map((c) => (
                   <Button
                     variant="ghost"
@@ -313,10 +342,27 @@ export function Community({
           </div>
         </aside>
         <SettingsDialog
+          key={intent}
           dialog={modal}
-          title="Gerenciar comunidade"
-          description="Entre em um servidor, crie o seu ou organize o servidor atual."
-          layout="wide"
+          title={
+            intent === "server"
+              ? "Adicionar servidor"
+              : intent === "channel"
+                ? "Adicionar canal"
+                : intent === "friends"
+                  ? "Amigos"
+                  : "Gerenciar comunidade"
+          }
+          description={
+            intent === "server"
+              ? "Entre com um convite ou crie o seu servidor."
+              : intent === "channel"
+                ? "Crie um canal de texto neste servidor."
+                : intent === "friends"
+                  ? "Encontre amigos e comece uma conversa."
+                  : "Organize o servidor atual, convites e cargos."
+          }
+          layout={intent === "channel" ? "default" : "wide"}
           notice={vm.notice}
           onReset={() => {
             vm.clearNotice();
@@ -324,11 +370,19 @@ export function Community({
             setCopyNotice("");
           }}
           sections={[
-            {
-              label: "Servidores",
+            ...(intent !== "friends"
+              ? [
+                  {
+                    label:
+                      intent === "server"
+                        ? "Servidores"
+                        : intent === "channel"
+                          ? "Novo canal"
+                          : "Comunidade",
               icon: Server,
               content: (
                 <ServersPanel
+                  intent={intent as "server" | "channel" | "manage"}
                   vm={vm}
                   user={user}
                   online={online}
@@ -336,9 +390,11 @@ export function Community({
                   setJoinValue={setJoinValue}
                   closeDialog={() => modal.current?.close()}
                 />
-              ),
-            },
-            ...(online
+                    ),
+                  },
+                ]
+              : []),
+            ...(online && intent !== "server" && intent !== "channel"
               ? [
                   {
                     label: vm.incoming.length
@@ -420,16 +476,31 @@ export function Community({
                 direct: !vm.space,
                 musicOpen,
                 toggleMusic: () => setMusicOpen((open) => !open),
+                onInvite:
+                  vm.space && online && vm.canCreateInvite
+                    ? () => openDialog("manage")
+                    : undefined,
+                onCreateChannel: vm.canCreateChannel
+                  ? () => openDialog("channel", "#community-channel")
+                  : undefined,
                 composerRef,
               })}
             </div>
           ) : (
             <div className="welcome mx-auto my-auto max-w-2xl p-6 text-center">
               <Landscape />
-              <h1>Seu espaço começa aqui</h1>
-              <p>Crie um servidor ou aceite um convite de amizade.</p>
-              <Button onClick={() => modal.current?.showModal()}>
-                Abrir comunidade
+              <h1>{vm.space ? "Seu espaço começa aqui" : "Suas conversas"}</h1>
+              <p>
+                {vm.space
+                  ? "Crie um canal ou convide pessoas para começar."
+                  : "Escolha uma conversa ao lado ou comece uma nova com um amigo."}
+              </p>
+              <Button
+                onClick={() =>
+                  openDialog(vm.space ? "manage" : "friends")
+                }
+              >
+                {vm.space ? "Abrir comunidade" : "Nova conversa"}
               </Button>
             </div>
           )}

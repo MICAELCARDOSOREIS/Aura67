@@ -17,6 +17,7 @@ import {
 import { Invite } from "./Invite";
 
 export function ServersPanel({
+  intent = "manage",
   vm,
   user,
   online,
@@ -24,6 +25,7 @@ export function ServersPanel({
   setJoinValue,
   closeDialog,
 }: {
+  intent?: "server" | "channel" | "manage";
   vm: ReturnType<typeof useCommunity>;
   user: string;
   online: boolean;
@@ -106,6 +108,7 @@ export function ServersPanel({
     (online && vm.canManageRoles && vm.members.length > 0);
   return (
     <div className="grid min-w-0 gap-5">
+      {intent !== "channel" && (
       <div
         className="server-actions-grid grid min-w-0 gap-3 min-[820px]:grid-cols-2"
         role="group"
@@ -134,7 +137,8 @@ export function ServersPanel({
           {field("create", "Nome do servidor")}
         </section>
       </div>
-      {vm.space && vm.myRole && canManageCurrentServer && (
+      )}
+      {intent !== "server" && vm.space && vm.myRole && canManageCurrentServer && (
         <section
           className="active-server rounded-2xl border border-line bg-surface"
           key={vm.space.id}
@@ -178,7 +182,7 @@ export function ServersPanel({
                 {field("channel", "Nome do canal", vm.space.id)}
               </section>
             )}
-            {online && vm.canCreateInvite && (
+            {intent === "manage" && online && vm.canCreateInvite && (
               <Invite
                 key={vm.invite ?? "new"}
                 code={vm.invite}
@@ -188,7 +192,7 @@ export function ServersPanel({
               />
             )}
           </div>
-          {online && vm.canManageRoles && vm.members.length > 0 && (
+          {intent === "manage" && online && vm.canManageRoles && vm.members.length > 0 && (
             <details className="role-section mx-3 mb-3 rounded-xl border border-line bg-surface-raised sm:mx-4 sm:mb-4">
               <summary className="group flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-semibold">
                 <Users size={17} className="text-[#b8beff]" />

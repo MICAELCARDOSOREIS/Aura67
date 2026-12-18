@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   Download,
+  ShieldCheck,
   FileJson,
   FileText,
   LogOut,
@@ -244,6 +245,26 @@ export function AccountSettings({
           ? [{ label: "Notificações", icon: Bell, content: alerts }]
           : []),
         { label: "Dados e backup", icon: Download, content: backup },
+        {
+          label: "Privacidade",
+          icon: ShieldCheck,
+          content: (
+            <div className="grid gap-3 text-sm leading-6 text-muted">
+              <section className="rounded-xl border border-line bg-surface p-4">
+                <h3 className="mb-1 text-base font-semibold text-ink">Seus dados</h3>
+                <p className="m-0">Suas mensagens, perfil e comunidades ficam na sua conta. Você pode exportar suas conversas em Markdown ou JSON na seção Dados e backup, a qualquer momento.</p>
+              </section>
+              <section className="rounded-xl border border-line bg-surface p-4">
+                <h3 className="mb-1 text-base font-semibold text-ink">Chamadas</h3>
+                <p className="m-0">No modo direto, a chamada conecta os participantes entre si e pode revelar seu endereço IP a quem estiver na sala. Câmera e microfone começam desligados.</p>
+              </section>
+              <section className="rounded-xl border border-line bg-surface p-4">
+                <h3 className="mb-1 text-base font-semibold text-ink">Conta</h3>
+                <p className="m-0">Para sair neste dispositivo, use o botão Sair da conta abaixo. A exclusão definitiva da conta ainda não está disponível no app.</p>
+              </section>
+            </div>
+          ),
+        },
       ]}
       footer={
         online &&

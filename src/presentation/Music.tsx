@@ -83,7 +83,7 @@ function Queue({
               value={m.term}
               onChange={(e) => m.setTerm(e.target.value)}
             />
-            <Button variant="ghost" disabled={m.searching}>
+            <Button disabled={m.searching}>
               <Search size={15} />
               Buscar
             </Button>
@@ -142,7 +142,7 @@ function Queue({
             value={m.link}
             onChange={(e) => m.setLink(e.target.value)}
           />
-          <Button disabled={m.isPending}>Adicionar</Button>
+          <Button variant="ghost" disabled={m.isPending}>Adicionar link</Button>
         </form>
         {m.isError && (
           <p role="alert">Confira o link, a conexão e o limite de 50 vídeos.</p>
