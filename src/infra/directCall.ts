@@ -60,6 +60,26 @@ export async function directCall(
     video.playsInline = true;
     video.muted = local;
     video.setAttribute("aria-label", local ? "Sua prévia" : "Participante");
+    video.tabIndex = 0;
+    video.title = "Destacar vídeo ou voltar à grade";
+    video.setAttribute("role", "button");
+    video.onclick = () => {
+      const pinned = video.className === "pinned";
+      for (const item of ui.querySelectorAll("video")) {
+        item.className = "";
+        item.setAttribute("aria-pressed", "false");
+      }
+      if (!pinned) {
+        video.className = "pinned";
+        video.setAttribute("aria-pressed", "true");
+      }
+    };
+    video.onkeydown = event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        video.click();
+      }
+    };
     ui.append(video);
     return video;
   };

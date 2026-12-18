@@ -11,7 +11,7 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
 export const invalid = Boolean(url) !== Boolean(key);
 export const client =
   url && key
-    ? createClient(url, key, { auth: { persistSession: false } })
+    ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
     : null;
 const remote = {
   async save(d: Draft) {

@@ -35,6 +35,16 @@ export const community = {
       );
     for (const r of [spaces, channels, contacts, profiles, members, roster])
       if (r.error) throw r.error;
+    const { data: { session } } = await client.auth.getSession();
+    const user = session?.user;
+    const name = user?.user_metadata?.nickname;
+    if (user && typeof name === "string" && name.trim() && name.length <= 32 &&
+        !profiles.data?.some(p => p.user_id === user.id)) {
+      const profile = { user_id: user.id, nickname: name.trim() };
+      const { error } = await client.from("profiles").upsert(profile, { ignoreDuplicates: true });
+      if (error) throw error;
+      profiles.data!.push(profile);
+    }
     const base = members.data?.length ? initial : { spaces: [], channels: [] };
     return {
       spaces: [...base.spaces, ...spaces.data!],

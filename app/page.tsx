@@ -569,6 +569,8 @@ function Home() {
     invalid,
     notice,
     login,
+    mode,
+    switchMode,
     loginPending,
     logout,
     address,
@@ -622,11 +624,12 @@ function Home() {
           </div>
         ) : !user ? (
           <div className="welcome auth-panel">
-            <h1>{address ? "Confira seu e-mail" : "Boas-vindas ao aura67!"}</h1>
+            <h1>{address ? "Confira seu e-mail" : mode === "signup" ? "Crie sua conta" : "Boas-vindas ao aura67!"}</h1>
             <p className="auth-description">
               {address
                 ? "Digite o código para entrar na sua conta."
-                : "Informe seu Gmail e confirme o código sempre que abrir o site para entrar na comunidade."}
+                : mode === "code" ? "Receba um código no e-mail da sua conta."
+                : "Sua conta ficará conectada neste navegador. Em um dispositivo compartilhado, saia ao terminar."}
             </p>
             {address ? (
               <form
@@ -658,11 +661,13 @@ function Home() {
                 className="auth-form"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void login(
-                    String(new FormData(e.currentTarget).get("email")),
-                  );
+                  void login(new FormData(e.currentTarget));
                 }}
               >
+                {mode === "signup" && <>
+                  <label htmlFor="nickname">Seu nome</label>
+                  <input id="nickname" name="nickname" autoComplete="nickname" maxLength={32} required placeholder="Como quer ser chamado?" />
+                </>}
                 <label htmlFor="email">Seu e-mail</label>
                 <input
                   id="email"
@@ -672,9 +677,20 @@ function Home() {
                   placeholder="nome@exemplo.com"
                   required
                 />
+                {mode !== "code" && <>
+                  <label htmlFor="password">Senha</label>
+                  <input key={mode} type="password" id="password" name="password" required
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    minLength={mode === "signup" ? 8 : undefined}
+                    placeholder={mode === "signup" ? "Pelo menos 8 caracteres" : "Sua senha"} />
+                </>}
                 <Button disabled={loginPending}>
-                  {loginPending ? "Enviando…" : "Receber código"}
+                  {loginPending ? "Enviando…" : mode === "signup" ? "Criar conta" : mode === "code" ? "Receber código" : "Entrar"}
                 </Button>
+                <Button disabled={loginPending} type="button" variant="ghost" onClick={() => switchMode(mode === "login" ? "signup" : "login")}>
+                  {mode === "login" ? "Criar conta" : "Entrar com senha"}
+                </Button>
+                {mode === "login" && <Button disabled={loginPending} type="button" variant="ghost" onClick={() => switchMode("code")}>Entrar com código</Button>}
               </form>
             )}
             <p className="auth-notice" aria-live="polite">

@@ -27,6 +27,9 @@ export function useAccount() {
   useEffect(() => {
     const sub = client?.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_OUT") {
+        setMode("login");
+        setAddress("");
+        tell("");
         cache.clear();
         try {
           for (const k of Object.keys(sessionStorage))
@@ -37,15 +40,31 @@ export function useAccount() {
     });
     return () => sub?.data.subscription.unsubscribe();
   }, [cache]);
-  async function login(email: string) {
+  const [mode, setMode] = useState<"login" | "signup" | "code">("login");
+  async function login(form: FormData) {
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password") ?? "");
+    const nickname = String(form.get("nickname") ?? "").trim();
+    if (mode === "signup" && !nickname) return tell("Informe seu nome.");
     if (loginPendingRef.current) return;
     loginPendingRef.current = true;
     setLoginPending(true);
     tell("Enviando…");
     try {
+      if (mode !== "code") {
+        const { data, error } = mode === "signup"
+          ? await client!.auth.signUp({ email, password, options: { data: { nickname } } })
+          : await client!.auth.signInWithPassword({ email, password });
+        if (error) return tell(error.status === 429 ? "Muitas tentativas. Aguarde e tente novamente."
+          : mode === "signup" ? "Cadastro indisponível. Confira a senha ou tente entrar com seu e-mail."
+          : "Confira o e-mail e a senha ou entre com um código.");
+        if (!data.session) setAddress(email);
+        tell("");
+        return;
+      }
       const result = await client!.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: true },
+        options: { shouldCreateUser: false },
       });
       if (!result.error) setAddress(email);
       tell(
@@ -78,6 +97,11 @@ export function useAccount() {
   }
   return {
     user,
+    mode,
+    switchMode: (next: typeof mode) => {
+      setMode(next);
+      tell("");
+    },
     login,
     loginPending,
     verify,

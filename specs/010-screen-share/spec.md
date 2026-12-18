@@ -17,3 +17,5 @@ Seguir work/active/aura1000.md e ADR 0002. Selecionar tela, jogo ou vídeo antes
 - Os controles avançados devem indicar o estado ativo do processamento de áudio. A compatibilidade depende do navegador/dispositivo e não deve ser rotulada como Krisp, salvo integração explícita com Krisp.
 - Transmissões destinadas a público amplo devem usar um fluxo de broadcast independente da sala interativa, com vídeo para assistir e sem exigir que cada espectador entre como participante de videoconferência. O segredo de ingestão não pode ser enviado ao público nem armazenado no cliente.
 - A transmissão ampla exige consentimento explícito, indicação clara de ao vivo/encerrado e ação para encerrar; a saída da chamada ou revogação do consentimento encerra a publicação quando o cliente for o publicador.
+
+- A chamada ocupa a janela e oferece tela cheia quando disponível. No modo direto, selecionar um vídeo alterna entre destaque com miniaturas e grade. Câmera e voz são opcionais. O RealtimeKit mantém seus controles de mídia.

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Maximize,
+  Minimize,
   MonitorUp,
   Video,
   Gamepad2,
@@ -171,6 +173,19 @@ function useCall(room: string) {
 }
 export function Call({ room }: { room: string }) {
   const vm = useCall(room);
+  const player = useRef<HTMLDivElement>(null);
+  const [fullError, setFullError] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(document.fullscreenElement === player.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  async function toggleFull() {
+    setFullError(false);
+    if (full) await document.exitFullscreen();
+    else await player.current?.requestFullscreen();
+  }
   if (process.env.NEXT_PUBLIC_CALLS !== "true") return null;
   return (
     <>
@@ -183,14 +198,26 @@ export function Call({ room }: { room: string }) {
         data-active={vm.active}
         aria-labelledby="call-dialog-title"
         ref={vm.dialog}
-        onClose={vm.close}
+        onClose={() => {
+          if (document.fullscreenElement === player.current) void document.exitFullscreen();
+          setFullError(false);
+          vm.close();
+        }}
       >
+        <div className="call-player" ref={player}>
         <div className="call-dialog-head">
           <div>
             <p className="eyebrow">Conversa ao vivo</p>
             <h2 id="call-dialog-title">{vm.title}</h2>
           </div>
           <div className="conversation-actions">
+            {vm.active && document.fullscreenEnabled && (
+              <Button variant="ghost" title={full ? "Sair da tela cheia" : "Tela cheia"}
+                aria-label={full ? "Sair da tela cheia" : "Tela cheia"}
+                onClick={() => void toggleFull().catch(() => setFullError(true))}>
+                {full ? <Minimize size={20} /> : <Maximize size={20} />}
+              </Button>
+            )}
             {vm.ready && vm.consent.phase === "idle" && (
               <>
                 <Button
@@ -254,11 +281,10 @@ export function Call({ room }: { room: string }) {
               ))}
             </fieldset>
             <p>
-              Até quatro pessoas por canal. Você entra com câmera e microfone
-              desligados.
+              Você entra com câmera e microfone desligados. Ative cada um quando quiser.
             </p>
             <p>
-              A conexão direta pode revelar seu endereço IP aos participantes.
+              O modo direto aceita até quatro pessoas e pode revelar seu endereço IP aos participantes.
             </p>
             <Button className="join-call" onClick={vm.enter}>
               Entrar na chamada
@@ -298,6 +324,8 @@ export function Call({ room }: { room: string }) {
           </div>
         )}
         {vm.canSetStreamSettings && vm.consent.phase === "sharing" && (
+          <details className="quality-menu">
+            <summary>{vm.media.quality} · {vm.media.fps} FPS</summary>
           <div className="stream-settings">
             <label>
               Qualidade
@@ -337,6 +365,7 @@ export function Call({ room }: { room: string }) {
             </label>
             <small>Limites máximos; navegador e rede podem reduzir.</small>
           </div>
+          </details>
         )}
         {vm.ready && vm.consent.phase === "awaiting_consent" && (
           <div
@@ -395,8 +424,9 @@ export function Call({ room }: { room: string }) {
             )}
           </section>
         )}
-        <p className="call-notice" role="status">{vm.notice}</p>
+        <p className="call-notice" role="status">{fullError ? "Tela cheia indisponível neste navegador." : vm.notice}</p>
         <div hidden={!vm.active} ref={vm.mount} className="call-stage" />
+        </div>
       </dialog>
     </>
   );

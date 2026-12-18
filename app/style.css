@@ -2188,3 +2188,71 @@ input::placeholder {
     padding-inline: 10px;
   }
 }
+
+.call-dialog[open][data-active="true"] {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.call-dialog:not([open]) { display: none; }
+.call-dialog[data-active="true"] .call-player {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  background: #08090c;
+  padding: 8px 12px;
+  gap: 6px;
+}
+.call-player > * { flex-shrink: 0; }
+.call-dialog[data-active="true"] .call-player .call-dialog-head {
+  padding: 0;
+  border: none;
+  gap: 6px;
+}
+.call-player .eyebrow { display: none; }
+.call-player .call-dialog-head h2 { font-size: 17px; }
+.call-player .conversation-actions { display: flex; gap: 6px; }
+.call-player .call-controls {
+  order: 3;
+  justify-content: center;
+  padding: 4px 0;
+}
+.call-player .call-controls button { border-radius: 24px; background: #292b32; }
+.call-player .call-controls button[aria-pressed=true] { background: #31584b; }
+.call-dialog .call-player .call-stage {
+  background: black;
+  border: none;
+  min-height: min(42dvh, 280px);
+}
+.call-stage rtk-meeting { display: block; width: 100%; height: 100%; min-width: 0; }
+.call-dialog .call-player .live-status {
+  margin: 0;
+  padding: 5px 10px;
+  align-items: center;
+  border: none;
+  font-size: 13px;
+}
+.call-player .live-status p { margin: 0; font-size: 12px; }
+.quality-menu { order: 2; align-self: center; font-size: 14px; }
+.quality-menu summary { cursor: pointer; padding: 6px; }
+.direct-grid { grid-auto-rows: minmax(0,1fr); }
+.direct-grid video { cursor: pointer; min-width: 0; }
+.direct-grid video[hidden] { display: none; }
+.direct-grid:has(.pinned:not([hidden])) {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-rows: minmax(0,1fr) min(16%,120px);
+}
+.direct-grid .pinned {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  background: black;
+}
+.direct-grid:not(:has(video:not([hidden]) ~ video:not([hidden]))) {
+  grid-template-rows: minmax(0,1fr);
+  grid-template-columns: 1fr;
+}
