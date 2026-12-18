@@ -168,6 +168,19 @@ export function useCommunity(user: string) {
     select,
     pick,
     busy: task.isPending || mutation.isPending || roleMutation.isPending,
+    requestFriend: (input: string, onSuccess?: () => void) => {
+      const id = input.trim().toLowerCase();
+      try {
+        validate("request", id);
+      } catch {
+        return tell("ID inválido. Copie o ID completo na aba Amigos.");
+      }
+      if (id === user) return tell("Esse é o seu ID. Use o ID de outra pessoa.");
+      const contact = data?.contacts.find(c => c.sender === id || c.recipient === id);
+      if (contact) return tell(contact.room ? "Vocês já são amigos." :
+        contact.sender === user ? "Você já enviou um pedido." : "Você já recebeu um pedido dessa pessoa.");
+      mutation.mutate({ op: "request", value: id }, { onSuccess });
+    },
     join: (input: string, onSuccess: () => void) =>
       mutation.mutate({ op: "join", value: input.split("#convite=").at(-1)! }, { onSuccess }),
     run: (op: Action, value = "", target?: string) =>

@@ -12,12 +12,14 @@ import { SettingsDialog } from "./SettingsDialog";
 import type { useCommunity } from "./useCommunity";
 
 export function AccountSettings({
+  personalization,
   dialog,
   vm,
   online,
   logout,
   nickname,
 }: {
+  personalization: React.ReactNode;
   dialog: RefObject<HTMLDialogElement | null>;
   vm: ReturnType<typeof useCommunity>;
   online: boolean;
@@ -89,6 +91,7 @@ export function AccountSettings({
         )}
         <Button disabled={!changed || vm.busy}>Salvar alterações</Button>
       </div>
+      {personalization}
     </form>
   );
   const alerts = (

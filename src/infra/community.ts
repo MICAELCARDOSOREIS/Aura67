@@ -25,6 +25,13 @@ const local = (): Directory => {
   };
 };
 export const community = {
+ async personalize(user:string,nickname:string,values:Partial<Directory["profiles"][number]>){
+ if(!client){
+ const data=local();data.profiles=[{...data.profiles[0],user_id:user,nickname,...values}];localStorage.setItem(key,JSON.stringify(data));return
+ }
+ const {error}=await client.from("profiles").upsert({user_id:user,nickname,...values});
+ if(error)throw error
+ },
   async load(): Promise<Directory> {
     if (!client) return local();
     const [spaces, channels, contacts, profiles, members, roster] =

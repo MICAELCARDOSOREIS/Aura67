@@ -26,9 +26,12 @@ test("chamada no canal preserva navegação e rascunho", async ({ page }) => {
   await click("Chamada");
   await click("Entrar na chamada");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await expect(page.locator(".chat-body .call-stage")).toBeVisible();
+  await expect(page.locator(".community-content .call-stage")).toBeVisible();
   await expect(page.getByRole("button", { name: /jogos/i }).first()).toBeVisible();
-  await expect(input).toBeHidden();
+  await expect(input).toBeVisible();
+  await page.locator("#channels button").filter({hasText:"jogos"}).first().click();
+  await expect(page.locator(".call-stage")).toBeVisible();
+  await page.locator("#channels button").filter({hasText:"geral"}).first().click();
   await click("Tela cheia");
   await click("Sair da tela cheia");
   await click("Sair da chamada");

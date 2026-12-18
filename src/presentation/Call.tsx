@@ -28,7 +28,8 @@ import {
   type ScreenShareConsent,
   type ShareMode,
 } from "../domain/call";
-function useCall(room: string) {
+import {createPortal} from "react-dom";
+function useCall(room: string,nickname:string) {
   const mount = useRef<HTMLDivElement>(null);
   const session = useRef<CallSession | null>(null);
   const [media, setMedia] = useState(idleMedia);
@@ -54,7 +55,7 @@ function useCall(room: string) {
         setConsent((c) => (c.phase === "sharing" ? revokeConsent() : c));
         tell(state.error ?? "");
       } else if (state.error) tell(state.error);
-    })
+    },nickname)
       .then((callSession) => {
         if (!controller.signal.aborted) {
           session.current = callSession;
@@ -159,8 +160,8 @@ function useCall(room: string) {
     stopScreenShare,
   };
 }
-export function Call({ room, onLeave }: { room: string; onLeave: () => void }) {
-  const vm = useCall(room);
+export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElement|null;title:string;nickname:string; room: string; onLeave: () => void }) {
+  const vm = useCall(room,useRef(nickname).current);
   const player = useRef<HTMLDivElement>(null);
   const [fullError, setFullError] = useState(false);
   const [full, setFull] = useState(false);
@@ -177,11 +178,14 @@ export function Call({ room, onLeave }: { room: string; onLeave: () => void }) {
   return (
       <section className="channel-call" data-active={vm.active}
         aria-labelledby="call-dialog-title">
+        {sidebar && vm.ready && createPortal(<><strong>Voz · {title}</strong>
+ <div data-speaking={vm.media.speaking}>{nickname} {vm.media.screen&&<b>AO VIVO</b>}</div>
+ {vm.media.participants?.map(p=><div key={p.id} data-speaking={p.speaking}>{p.name} {p.live&&<b>AO VIVO</b>}<input aria-label={"Volume de "+p.name} type="range" defaultValue={100} onChange={e=>p.volume(+e.target.value/100)}/></div>)}</>,sidebar)}
         <div className="call-player" ref={player}>
         <div className="call-dialog-head">
           <div>
             <p className="eyebrow">Conversa ao vivo</p>
-            <h2 id="call-dialog-title">{vm.title}</h2>
+            <h2 id="call-dialog-title">{vm.title} · {title}</h2>
           </div>
           <div className="conversation-actions">
             {vm.active && document.fullscreenEnabled && (
@@ -356,7 +360,7 @@ export function Call({ room, onLeave }: { room: string; onLeave: () => void }) {
             </h3>
             <p>
               {vm.game && "Escolha a janela do jogo no navegador. "}
-              {vm.direct && "O áudio do sistema não será transmitido. "}
+              {vm.game ? "Se disponível, marque a opção de áudio no seletor. Outros sons do sistema podem ser ouvidos. " : vm.direct && "O áudio do sistema não será transmitido. "}
               {vm.direct &&
                 vm.media.video &&
                 "A câmera voltará a aparecer quando você parar. "}
@@ -390,7 +394,7 @@ export function Call({ room, onLeave }: { room: string; onLeave: () => void }) {
               <strong>{vm.game ? "Jogo ao vivo" : "Tela compartilhada"}</strong>
               <p>
                 {vm.media.source ? `Origem: ${vm.media.source}. ` : "A origem foi escolhida no seletor do navegador. "}
-                Ao vivo para os participantes deste canal. Áudio do jogo/sistema não é transmitido.
+                Ao vivo para os participantes deste canal. {vm.direct && (vm.media.gameAudio?"Áudio do jogo ativo.":"Sem áudio do sistema.")}
               </p>
             </div>
             {vm.media.connection !== "connected" && vm.media.peers > 0 && (

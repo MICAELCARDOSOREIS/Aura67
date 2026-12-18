@@ -6,8 +6,18 @@ const draft = z.object({
   id: z.uuid(),
 });
 export type Draft = z.infer<typeof draft>;
-export type Message = Draft & { author: string; created: string; attachments?: {object_key:string; filename:string}[] };
+export type Message = Draft & {
+  author: string;
+  created: string;
+  edited?: boolean;
+  reactions?: Record<string, string>;
+  attachments?: { object_key: string; filename: string }[];
+};
+export type Change = { mid: string } & (
+  { replacement: string } | { emoji: string }
+);
 export interface Repository {
+  change?(action: Change): Promise<void>;
   save(d: Draft): Promise<void>;
   list(room: string): Promise<Message[]>;
   remove?(id: string): Promise<void>;
@@ -19,6 +29,15 @@ export class Chat {
   }
   history(room: string) {
     return this.repo.list(z.union([z.enum(rooms), z.uuid()]).parse(room));
+  }
+  async change(action: Change) {
+    if (!this.repo.change) throw Error("Alteração indisponível");
+    const mid = z.uuid().parse(action.mid);
+    await this.repo.change(
+      "replacement" in action
+        ? { mid, replacement: draft.shape.body.parse(action.replacement) }
+        : { mid, emoji: z.enum(["👍", "❤️", "😂"]).parse(action.emoji) },
+    );
   }
   async remove(id: string) {
     if (!this.repo.remove) throw Error("Remoção indisponível");

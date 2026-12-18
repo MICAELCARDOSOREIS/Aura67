@@ -32,6 +32,7 @@ export async function join(
   room: string,
   signal: AbortSignal,
   update: (state: MediaState) => void,
+ nickname?:string,
 ): Promise<CallSession> {
   if (!client) throw Error();
   const { data, error } = await client.functions.invoke("call", {
@@ -40,7 +41,7 @@ export async function join(
   });
   if (error || !data?.token) throw Error();
   signal.throwIfAborted();
-  if (data.gateway) return directCall(data.gateway, data.token, signal, update);
+  if (data.gateway) return directCall(data.gateway, data.token, signal, update,nickname);
   const sdk = await (ready ??= load().catch((e) => {
     ready = undefined;
     throw e;

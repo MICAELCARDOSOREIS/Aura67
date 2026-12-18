@@ -17,6 +17,15 @@ export type MediaState = {
   video: boolean;
   screen: boolean;
   peers: number;
+  gameAudio?: boolean;
+  speaking?: boolean;
+  participants?: {
+    id: string;
+    name: string;
+    live: boolean;
+    speaking: boolean;
+    volume: (value: number) => void;
+  }[];
   connection: "waiting" | "connecting" | "connected" | "reconnecting";
   source?: string;
   quality: StreamQuality;
@@ -49,6 +58,7 @@ export async function directCall(
   token: string,
   signal: AbortSignal,
   update: (state: MediaState) => void,
+  nickname = "Participante",
 ): Promise<CallSession> {
   signal.throwIfAborted();
   const socket = new WebSocket(gateway, ["aura67", token]);
@@ -74,7 +84,7 @@ export async function directCall(
         video.setAttribute("aria-pressed", "true");
       }
     };
-    video.onkeydown = event => {
+    video.onkeydown = (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         video.click();
@@ -88,19 +98,72 @@ export async function directCall(
   const peers = new Map<
     string,
     {
+      data: RTCDataChannel;
+      name: string;
+      live: boolean;
+      speaking: boolean;
       pc: RTCPeerConnection;
       view: HTMLVideoElement;
       audio: RTCRtpSender;
       video: RTCRtpSender;
     }
   >();
-  const tracks: Partial<Record<Device | "screen", MediaStreamTrack>> = {};
+  const tracks: Partial<Record<Device | "screen" | "game", MediaStreamTrack>> =
+    {};
   let closed = false;
+  let context: AudioContext | undefined;
+  let output: MediaStreamAudioDestinationNode | undefined;
+  let meter: AnalyserNode | undefined;
+  let speaking = false;
+  let sources: MediaStreamAudioSourceNode[] = [];
+  function broadcast() {
+    for (const { data } of peers.values())
+      if (data.readyState === "open")
+        data.send(
+          JSON.stringify({ name: nickname, live: !!tracks.screen, speaking }),
+        );
+  }
+  const samples = new Uint8Array(512);
+  const timer = setInterval(() => {
+    let next = false;
+    if (meter) {
+      meter.getByteTimeDomainData(samples);
+      next = samples.some((v) => Math.abs(v - 128) > 9);
+    }
+    if (next !== speaking) {
+      speaking = next;
+      broadcast();
+      report();
+    }
+  }, 150);
+  function mix() {
+    sources.forEach((s) => s.disconnect());
+    sources = [];
+    meter = undefined;
+    if (!tracks.audio && !tracks.game) return;
+    context ??= new AudioContext();
+    void context.resume();
+    output ??= context.createMediaStreamDestination();
+    for (const track of [tracks.audio, tracks.game]) {
+      if (!track) continue;
+      const source = context.createMediaStreamSource(new MediaStream([track]));
+      sources.push(source);
+      source.connect(output);
+      if (track === tracks.audio) {
+        meter = context.createAnalyser();
+        meter.fftSize = 512;
+        source.connect(meter);
+      }
+    }
+  }
+  const sound = () =>
+    tracks.game ? output!.stream.getAudioTracks()[0] : (tracks.audio ?? null);
   let streamSettings: StreamSettings = { quality: "720p", fps: 30 };
   function connectionState() {
     const states = [...peers.values()].map((peer) => peer.pc.connectionState);
     if (states.includes("connected")) return "connected" as const;
-    if (states.some((state) => state === "connecting")) return "connecting" as const;
+    if (states.some((state) => state === "connecting"))
+      return "connecting" as const;
     if (states.some((state) => state === "disconnected" || state === "failed"))
       return "reconnecting" as const;
     return "waiting" as const;
@@ -111,6 +174,17 @@ export async function directCall(
       video: !!tracks.video,
       screen: !!tracks.screen,
       peers: peers.size,
+      gameAudio: !!tracks.game,
+      speaking,
+      participants: Array.from(peers, ([id, p]) => ({
+        id,
+        name: p.name,
+        live: p.live,
+        speaking: p.speaking,
+        volume: (v: number) => {
+          p.view.volume = v;
+        },
+      })),
       connection: connectionState(),
       source: tracks.screen?.label,
       quality: streamSettings.quality,
@@ -128,6 +202,9 @@ export async function directCall(
   function close() {
     if (closed) return;
     closed = true;
+    clearInterval(timer);
+    void context?.close();
+    output?.stream.getTracks().forEach((t) => t.stop());
     Object.values(tracks).forEach((track) => track.stop());
     for (const id of peers.keys()) drop(id);
     preview.srcObject = null;
@@ -140,13 +217,15 @@ export async function directCall(
       socket.send(JSON.stringify({ to, type, value }));
   };
   async function refresh() {
+    mix();
+    broadcast();
     const image = tracks.screen ?? tracks.video;
     preview.srcObject = image ? new MediaStream([image]) : null;
     preview.hidden = !image;
     report();
     await Promise.all(
       [...peers.values()].flatMap((p) => [
-        p.audio.replaceTrack(tracks.audio ?? null),
+        p.audio.replaceTrack(sound()),
         p.video.replaceTrack(image ?? null),
       ]),
     );
@@ -166,10 +245,13 @@ export async function directCall(
                 mode === "game"
                   ? { displaySurface: "window", frameRate: { ideal: 60 } }
                   : true,
-              audio: false,
+              audio: mode === "game",
             })
           : await navigator.mediaDevices.getUserMedia({ [device]: true });
-      const track = stream.getTracks()[0];
+      const track =
+        device === "screen"
+          ? (stream.getVideoTracks?.()[0] ?? stream.getTracks()[0])
+          : stream.getTracks()[0];
       if (closed || tracks[device]) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -184,11 +266,29 @@ export async function directCall(
           throw error;
         }
       }
+      if (closed) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      if (device === "screen" && mode === "game") {
+        tracks.game = stream.getAudioTracks?.()[0];
+        if (tracks.game)
+          tracks.game.onended = () => {
+            if (!closed && tracks.screen === track) {
+              delete tracks.game;
+              void refresh();
+            }
+          };
+      }
       tracks[device] = track;
       track.onended = () => {
         if (!closed && tracks[device] === track) void toggle(device, false);
       };
     } else {
+      if (device === "screen") {
+        tracks.game?.stop();
+        delete tracks.game;
+      }
       tracks[device]?.stop();
       delete tracks[device];
     }
@@ -198,20 +298,27 @@ export async function directCall(
     } catch (err) {
       tracks[device]?.stop();
       delete tracks[device];
+      if (device === "screen") {
+        tracks.game?.stop();
+        delete tracks.game;
+      }
+      await refresh().catch(() => {});
       report("Falha ao atualizar mídia.");
       throw err;
     }
   }
   async function constrainSenders(settings: StreamSettings) {
     const dimensions = qualityDimensions[settings.quality];
-    await Promise.allSettled([...peers.values()].map(async ({ video }) => {
-      const parameters = video.getParameters();
-      const encoding = parameters.encodings?.[0];
-      if (!encoding) return;
-      encoding.maxBitrate = dimensions.bitrate;
-      encoding.maxFramerate = settings.fps;
-      await video.setParameters(parameters);
-    }));
+    await Promise.allSettled(
+      [...peers.values()].map(async ({ video }) => {
+        const parameters = video.getParameters();
+        const encoding = parameters.encodings?.[0];
+        if (!encoding) return;
+        encoding.maxBitrate = dimensions.bitrate;
+        encoding.maxFramerate = settings.fps;
+        await video.setParameters(parameters);
+      }),
+    );
   }
   async function setStreamSettings(settings: StreamSettings) {
     const previous = streamSettings;
@@ -229,7 +336,9 @@ export async function directCall(
       streamSettings = previous;
       await constrainStreamTrack(track, previous).catch(() => {});
       await constrainSenders(previous).catch(() => {});
-      report("Este navegador não conseguiu aplicar essa qualidade. Tente uma opção menor.");
+      report(
+        "Este navegador não conseguiu aplicar essa qualidade. Tente uma opção menor.",
+      );
       throw error;
     }
   }
@@ -276,9 +385,31 @@ export async function directCall(
     }
     const audio = sender("audio");
     const video = sender("video");
-    peers.set(id, { pc, view, audio, video });
+    const data = pc.createDataChannel("voice", { negotiated: true, id: 0 });
+    data.onopen = broadcast;
+    data.onmessage = (e) => {
+      const p = peers.get(id);
+      if (!p || typeof e.data !== "string" || e.data.length > 512) return;
+      try {
+        const state = JSON.parse(e.data);
+        if (typeof state.name === "string") p.name = state.name.slice(0, 32);
+        p.live = state.live === true;
+        p.speaking = state.speaking === true;
+        report();
+      } catch {}
+    };
+    peers.set(id, {
+      pc,
+      view,
+      audio,
+      video,
+      data,
+      name: "Participante",
+      live: false,
+      speaking: false,
+    });
     report();
-    await audio.replaceTrack(tracks.audio ?? null);
+    await audio.replaceTrack(sound());
     await video.replaceTrack(tracks.screen ?? tracks.video ?? null);
     if (tracks.screen) await constrainSenders(streamSettings);
     await pc.setLocalDescription(

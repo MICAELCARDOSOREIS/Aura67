@@ -1,7 +1,8 @@
 "use client";
 import { Landscape } from "../src/presentation/Landscape";
 import { Music } from "../src/presentation/Music";
-import { Call } from "../src/presentation/Call";
+import {Social,Avatar} from "../src/presentation/Social";
+import {useContext} from "react";
 import { createCache } from "../src/presentation/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Fragment, useState, useEffect, useRef } from "react";
@@ -51,12 +52,12 @@ function Conversation({
   musicOpen: boolean;
   toggleMusic: () => void;
 }) {
-  const { query, text, edit, send, submit, remove, upload, download } = useChat(
+  const { query, text, edit, send, submit, change, remove, upload, download } = useChat(
     user,
     room,
   );
   const [panel, setPanel] = useState<"members" | null>(null);
-  const [calling, setCalling] = useState(false);
+  const {calling,start}=useContext(Social);
   const showMembers = panel === "members";
   const [copied, setCopied] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
@@ -141,7 +142,7 @@ function Conversation({
               onClick={() => {
                 setPanel(null);
                 if (musicOpen) toggleMusic();
-                setCalling(true);
+                start();
               }}>
               <Video size={20} />
             </Button>
@@ -165,7 +166,7 @@ function Conversation({
               <Users size={21} />
             </Button>
           )}
-          <label className="channel-search" hidden={calling}>
+          <label className="channel-search">
             <input
               type="search"
               onKeyDown={(e) => {
@@ -185,11 +186,7 @@ function Conversation({
         </div>
       </div>
       <div className="chat-body">
-        {calling && <Call room={room} onLeave={() => {
-          setCalling(false);
-          requestAnimationFrame(() => input.current?.focus());
-        }} />}
-        <div className="chat-stream" hidden={calling}>
+        <div className="chat-stream">
           {term && (
             <div className="search-summary" role="status">
               <span>
@@ -325,9 +322,7 @@ function Conversation({
                         {time}
                       </time>
                     ) : (
-                      <span className="avatar" aria-hidden="true">
-                        {authorName(m.author).slice(0, 1).toUpperCase()}
-                      </span>
+                      <Avatar id={m.author} name={authorName(m.author)}/>
                     )}
                     <div className="message-content">
                       <div className={grouped ? "sr-only" : "message-meta"}>
@@ -337,6 +332,9 @@ function Conversation({
                         {!grouped && <time dateTime={m.created}>{time}</time>}
                       </div>
                       <div className="message-tools">
+ <button title="Responder" onClick={()=>{edit("> "+authorName(m.author)+": "+m.body.replace(/\s+/g," ").slice(0,160)+"\n"+text);input.current?.focus()}}>↩</button>
+ {["👍","❤️","😂"].map(emoji=><button key={emoji} aria-label={"Reagir "+emoji} aria-pressed={m.reactions?.[user]===emoji} onClick={()=>change.mutate({mid:m.id,emoji})}>{emoji}</button>)}
+ {m.author===user && <button title="Editar mensagem" onClick={()=>{const replacement=window.prompt("Editar mensagem",m.body);if(replacement?.trim() && replacement!==m.body)change.mutate({mid:m.id,replacement})}}>✎</button>}
                         <button
                           type="button"
                           title="Copiar mensagem"
@@ -374,7 +372,9 @@ function Conversation({
                           </button>
                         )}
                       </div>
-                      <div className="body message-body">{m.body}</div>
+                      <div className="body message-body">{m.body}{m.edited && <small> (editada)</small>}</div>
+ {[...new Set(Object.values(m.reactions??{}))].map(emoji=><button key={emoji} aria-pressed={m.reactions?.[user]===emoji} onClick={()=>change.mutate({mid:m.id,emoji})}>{emoji} {Object.values(m.reactions!).filter(e=>e===emoji).length}</button>)}
+ {change.isError && change.variables.mid===m.id && <small role="alert">Falha ao alterar mensagem.</small>}
                       {m.attachments?.map((file) => (
                         <Button
                           key={file.object_key}
@@ -574,9 +574,7 @@ function Conversation({
             </header>
             {members.map((m) => (
               <div key={m.id}>
-                <span aria-hidden="true" className="avatar">
-                  {m.name.slice(0, 1).toUpperCase()}
-                </span>
+                <Avatar id={m.id} name={m.name}/>
                 {m.name}
               </div>
             ))}

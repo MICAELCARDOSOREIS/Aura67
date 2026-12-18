@@ -1,8 +1,10 @@
+import {Call} from "./Call";
+import {Social,Profile} from "./Social";
 import { useEffect, useState, useRef, type RefObject, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
-  Share2, Link2, CirclePlus,
-  ChevronDown,
+  Volume2, Share2, Link2, CirclePlus,
+  UserPlus, Check, ChevronDown,
   Copy,
   Server,
   Users,
@@ -48,8 +50,26 @@ export function Community({
   const [collapsed, setCollapsed] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const vm = useCommunity(user);
+ const [voice,setVoice]=useState<{id:string;title:string}>();
+ const [sidebar,setSidebar]=useState<HTMLDivElement|null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [copyNotice, setCopyNotice] = useState("");
+  const [friendId, setFriendId] = useState("");
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(user);
+      setCopyNotice("ID copiado.");
+    } catch {
+      setCopyNotice("Selecione o ID acima para copiar.");
+    }
+  }
+  async function shareId() {
+    try {
+      await navigator.share({ title: "Meu ID no aura67", text: user });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") await copyId();
+    }
+  }
   const { data } = vm.query;
   const online = user !== "local";
   const [joinValue, setJoinValue] = useState("");
@@ -134,11 +154,14 @@ export function Community({
   const contacts = new Set(
     data.contacts.flatMap((c) => [c.sender, c.recipient]),
   );
+  const friends = data.contacts.filter(c => c.room);
+  const sent = data.contacts.filter(c => !c.room && c.sender === user);
   const people = data.profiles.filter(
     (p) => p.user_id !== user && !contacts.has(p.user_id),
   );
   return (
-    <div className="community-shell">
+    <Social.Provider value={{profiles:data.profiles,calling:!!voice,start:()=>{if(vm.active)setVoice({id:vm.active.id,title:vm.title(vm.active.id)})}}}>
+ <div className="community-shell">
       <nav className="server-rail" aria-label="Servidores">
         <a
           className="rail-home"
@@ -264,17 +287,14 @@ export function Community({
               <span>{vm.title(c.id)}</span>
             </Button>
           ))}
+          {online && process.env.NEXT_PUBLIC_CALLS==="true" && <>
+ <strong className="voice-heading">Canais de voz</strong>
+ {vm.channels.map(c=><Button variant="ghost" key={"voice"+c.id} aria-label={"Voz · "+vm.title(c.id)} disabled={!!voice} aria-pressed={voice?.id===c.id} onClick={()=>setVoice({id:c.id,title:vm.title(c.id)})}><Volume2 size={19}/> {vm.title(c.id)}</Button>)}
+ </>}
         </nav>
+ <div className="voice-list" ref={setSidebar}/>
         <div className="user-dock">
-          <span className="avatar" aria-hidden="true">
-            {nickname.slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <strong>{nickname}</strong>
-            <small>
-              {online ? "Conta conectada" : "Neste navegador"}
-            </small>
-          </div>
+          <Profile user={user} name={nickname} profiles={data.profiles} refresh={()=>void vm.query.refetch()}/>
           <Button
             variant="ghost"
             aria-haspopup="dialog"
@@ -292,6 +312,7 @@ export function Community({
         notice={vm.notice}
         onReset={() => {
           vm.clearNotice();
+          setFriendId("");
           setCopyNotice("");
         }}
         sections={[
@@ -379,40 +400,49 @@ export function Community({
                   icon: Users,
                   content: (
                     <>
-                      <h3>Adicionar amigos</h3>
-                      <p>
-                        Compartilhe seu ID ou envie um convite para outra
-                        pessoa.
-                      </p>
-                      <div className="friend-request">
-                        <p className="user-id">
-                          Seu ID
-                          <br />
+                      <section className="friend-pass" aria-label="Seu perfil">
+                        <div className="pass-head">
+                          <span className="avatar" aria-hidden="true">{Array.from(nickname)[0]?.toUpperCase()}</span>
+                          <div><strong dir="auto">{nickname}</strong><p>Seu ID de amizade</p></div>
+                        </div>
+                        <div className="pass-body">
                           <bdi>{user}</bdi>
-                        </p>
-                        <Button
-                          variant="ghost"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(user);
-                              setCopyNotice("ID copiado.");
-                            } catch {
-                              setCopyNotice("Selecione e copie o ID acima.");
-                            }
-                          }}
-                        >
-                          <Copy size={16} />
-                          Copiar ID
-                        </Button>
-                      </div>
-                      <p role="status">{copyNotice}</p>
+                          <div className="pass-actions">
+                            <Button variant="ghost" onClick={copyId}>
+                              {copyNotice === "ID copiado." ? <Check size={16} /> : <Copy size={16} />}
+                              Copiar ID
+                            </Button>
+                            {typeof navigator.share === "function" &&
+                              <Button variant="ghost" onClick={shareId}><Share2 size={16} />Compartilhar</Button>}
+                          </div>
+                          <p role="status">{copyNotice}</p>
+                        </div>
+                      </section>
+                      {vm.incoming.length > 0 && <h3>Pedidos recebidos ({vm.incoming.length})</h3>}
+                      {vm.incoming.map(c => (
+                        <div className="friend-request" key={c.sender}>
+                          <span><strong>{vm.name(c.sender)}</strong> · {c.sender.slice(0, 8)}</span>
+                          <Button disabled={vm.busy} onClick={() => vm.run("accept", "", c.sender)}>Aceitar</Button>
+                          <Button variant="ghost" disabled={vm.busy} onClick={() => vm.run("decline", "", c.sender)}>Recusar</Button>
+                        </div>
+                      ))}
+                      <h3 className="friends-title"><UserPlus size={19} />Adicionar amigos</h3>
+                      <form className="community-form" onSubmit={event => {
+                        event.preventDefault();
+                        vm.requestFriend(friendId, () => setFriendId(""));
+                      }}>
+                        <label htmlFor="friend-id">ID de um amigo</label>
+                        <input id="friend-id" value={friendId} autoComplete="off" spellCheck={false}
+                          placeholder="Cole o ID recebido" required
+                          onChange={event => { setFriendId(event.target.value); vm.clearNotice(); }} />
+                        <Button disabled={vm.busy || !friendId.trim()}>Enviar pedido</Button>
+                      </form>
                       {people.length > 0 && (
                         <form
                           className="community-form"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            vm.run(
-                              "request",
+                            vm.requestFriend(
                               String(
                                 new FormData(e.currentTarget).get("person"),
                               ),
@@ -438,27 +468,22 @@ export function Community({
                           <Button disabled={vm.busy}>Convidar</Button>
                         </form>
                       )}
-                      {field("request", "ID de um amigo")}
-                      {vm.incoming.map((c) => (
-                        <div className="friend-request" key={c.sender}>
-                          <span>
-                            {vm.name(c.sender)} · <bdi>{c.sender}</bdi>
-                          </span>
-                          <Button
-                            disabled={vm.busy}
-                            onClick={() => vm.run("accept", "", c.sender)}
-                          >
-                            Aceitar
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            disabled={vm.busy}
-                            onClick={() => vm.run("decline", "", c.sender)}
-                          >
-                            Recusar
-                          </Button>
-                        </div>
-                      ))}
+                      {sent.length > 0 && <h3>Pedidos enviados ({sent.length})</h3>}
+                      {sent.map(c => <div key={c.recipient} className="friend-line">
+                        <span>{vm.name(c.recipient)}</span><small>Aguardando resposta</small>
+                      </div>)}
+                      {friends.length > 0 && <h3>Seus amigos ({friends.length})</h3>}
+                      {friends.map(c => {
+                        const name = vm.name(c.sender === user ? c.recipient : c.sender);
+                        return <div key={c.room} className="friend-line">
+                          <span>{name}</span>
+                          <Button variant="ghost" aria-label={"Conversar com " + name} onClick={() => {
+                            vm.pick("dm");
+                            vm.select(c.room!);
+                            modal.current?.close();
+                          }}><MessagesSquare size={16} />Conversar</Button>
+                        </div>;
+                      })}
                     </>
                   ),
                 },
@@ -467,6 +492,7 @@ export function Community({
         ]}
       />
       <AccountSettings
+        personalization={<Profile settings user={user} name={nickname} profiles={data.profiles} refresh={()=>void vm.query.refetch()}/>}
         dialog={account}
         vm={vm}
         online={online}
@@ -475,11 +501,12 @@ export function Community({
       />
       <motion.div
         className="community-content"
-        key={vm.active?.id ?? "empty"}
+
         initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.16 }}
       >
+        {voice && <Call nickname={nickname} sidebar={sidebar} title={voice.title} room={voice.id} onLeave={()=>{setVoice(undefined);requestAnimationFrame(()=>document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus())}}/>}
         {vm.active ? (
           children(
             vm.active.id,
@@ -505,7 +532,7 @@ export function Community({
       {vm.active && (
         <MusicQueue room={vm.active.id} user={user} open={musicOpen} />
       )}
-    </div>
+    </div></Social.Provider>
   );
 }
 

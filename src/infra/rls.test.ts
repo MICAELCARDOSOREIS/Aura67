@@ -202,6 +202,21 @@ create publication supabase_realtime;`);
     );
     await as(b);
     expect((await db.query("select * from push_subscriptions")).rows).toEqual([]);
+    await db.exec("reset role");
+    await db.exec(readFileSync("supabase/migrations/202612180001_social.sql","utf8"));
+    await as(a);
+    await post(room);
+    const mid=(await db.query<{id:string}>("select id from messages where room=$1 and author=auth.uid() limit 1",[room])).rows[0].id;
+    const change=(body:string|null)=>db.query("select change_message($1,$2,$3)",[mid,body,body?null:"👍"]);
+    await change("revista");
+    await as(b);
+    await expect(change("indevida")).rejects.toThrow();
+    await change(null);
+    expect((await db.query("select body,edited,reactions from messages where id=$1",[mid])).rows).toEqual([{body:"revista",edited:true,reactions:{[b]:"👍"}}]);
+    await change(null);
+    expect((await db.query("select reactions from messages where id=$1",[mid])).rows).toEqual([{reactions:{}}]);
+    await as(crypto.randomUUID());
+    await expect(change(null)).rejects.toThrow();
   } finally {
     await db.close();
   }

@@ -5,12 +5,7 @@ import { recordEvent } from "../infra/telemetry";
 import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  chat,
-  client,
-  watch,
-  invalid,
-} from "../infra/container";
+import { chat, client, watch, invalid } from "../infra/container";
 import type { Draft } from "../domain/chat";
 export const useRoom = create<{
   room: Draft["room"];
@@ -53,14 +48,21 @@ export function useAccount() {
     try {
       const { data, error } = await authenticate(mode, username, password);
       if (error) {
-        if (error.status === 429) return tell("Muitas tentativas. Aguarde e tente novamente.");
-        if (error.code === "user_already_exists" || error.code === "email_exists")
+        if (error.status === 429)
+          return tell("Muitas tentativas. Aguarde e tente novamente.");
+        if (
+          error.code === "user_already_exists" ||
+          error.code === "email_exists"
+        )
           return tell("Nome de usuário indisponível. Escolha outro.");
-        return tell(mode === "signup"
-          ? "Não foi possível criar a conta. Confira o nome e a senha."
-          : "Nome de usuário ou senha incorretos.");
+        return tell(
+          mode === "signup"
+            ? "Não foi possível criar a conta. Confira o nome e a senha."
+            : "Nome de usuário ou senha incorretos.",
+        );
       }
-      if (!data.session) tell("Cadastro indisponível. Procure o administrador.");
+      if (!data.session)
+        tell("Cadastro indisponível. Procure o administrador.");
     } catch {
       tell("Falha de conexão. Tente novamente.");
     } finally {
@@ -157,6 +159,11 @@ export function useChat(user: string, room: Draft["room"]) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
   });
+  const change = useMutation({
+    mutationFn: (action: import("../domain/chat").Change) =>
+      chat.change(action),
+    onSuccess: () => cache.invalidateQueries({ queryKey: [user, room] }),
+  });
   const remove = useMutation({
     mutationFn: (id: string) => chat.remove(id),
     onSuccess: () => {
@@ -184,5 +191,6 @@ export function useChat(user: string, room: Draft["room"]) {
     upload,
     download,
     remove,
+    change,
   };
 }

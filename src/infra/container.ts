@@ -11,9 +11,15 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
 export const invalid = Boolean(url) !== Boolean(key);
 export const client =
   url && key
-    ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
+    ? createClient(url, key, {
+        auth: { persistSession: true, autoRefreshToken: true },
+      })
     : null;
 const remote = {
+  async change(action: import("../domain/chat").Change) {
+    const { error } = await client!.rpc("change_message", action);
+    if (error) throw error;
+  },
   async save(d: Draft) {
     const { error } = await client!
       .from("messages")
@@ -69,6 +75,7 @@ const source = client ? remote : local;
 const repository: Repository = {
   save: (d) => source.save(d),
   list: (room) => source.list(room),
+  change: (action) => source.change(action),
   remove: (id) => source.remove(id),
 };
 export const chat = new Chat(repository);

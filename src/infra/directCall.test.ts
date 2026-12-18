@@ -4,12 +4,35 @@ import { directCall } from "./directCall";
 afterEach(() => vi.unstubAllGlobals());
 
 it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async () => {
-  const track = () => ({ stop: vi.fn(), applyConstraints: vi.fn(), contentHint: "" });
+  const track = () => ({
+    stop: vi.fn(),
+    applyConstraints: vi.fn(),
+    contentHint: "",
+  });
+  const sound = track();
+  const mixed = track();
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      resume() {}
+      close() {}
+      createMediaStreamDestination() {
+        return { stream: { getTracks: () => [mixed], getAudioTracks: () => [mixed] } };
+      }
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect: vi.fn() };
+      }
+    },
+  );
   const game = track(),
     screen = track();
   const capture = vi
     .fn()
-    .mockResolvedValueOnce({ getTracks: () => [game] })
+    .mockResolvedValueOnce({
+      getTracks: () => [sound, game],
+      getVideoTracks: () => [game],
+      getAudioTracks: () => [sound],
+    })
     .mockResolvedValueOnce({ getTracks: () => [screen] });
   vi.stubGlobal("navigator", { mediaDevices: { getDisplayMedia: capture } });
   vi.stubGlobal("MediaStream", class {});
@@ -35,18 +58,22 @@ it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async 
     },
   );
   const controller = new AbortController();
+  const report = vi.fn();
   const room = await directCall(
     "wss://example.invalid",
     "test",
     controller.signal,
-    vi.fn(),
+    report,
   );
   expect(capture).not.toHaveBeenCalled();
   await room.startScreenShare("game");
   expect(capture).toHaveBeenCalledWith({
-    audio: false,
+    audio: true,
     video: { displaySurface: "window", frameRate: { ideal: 60 } },
   });
+  expect(report).toHaveBeenLastCalledWith(
+    expect.objectContaining({ gameAudio: true }),
+  );
   expect(game.contentHint).toBe("motion");
   expect(game.applyConstraints).toHaveBeenCalledWith({
     width: { max: 1280 },
@@ -60,9 +87,11 @@ it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async 
     frameRate: { ideal: 60, max: 60 },
   });
   await room.stopScreenShare();
+  expect(sound.stop).toHaveBeenCalledOnce();
   expect(game.stop).toHaveBeenCalledOnce();
   await room.startScreenShare("screen");
   expect(screen.contentHint).toBe("detail");
   controller.abort();
+  expect(mixed.stop).toHaveBeenCalledOnce();
   expect(screen.stop).toHaveBeenCalledOnce();
 });

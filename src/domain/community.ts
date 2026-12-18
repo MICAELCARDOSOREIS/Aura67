@@ -8,7 +8,7 @@ export type Directory = {
   spaces: Space[];
   channels: Channel[];
   contacts: { sender: string; recipient: string; room: string | null }[];
-  profiles: { user_id: string; nickname: string }[];
+  profiles: { user_id: string; nickname: string; presence?:string; photo?:string; seen?:string }[];
   roster?: RosterEntry[];
 };
 export const initial: Directory = {
@@ -63,7 +63,7 @@ export function changeLocal(
       throw Error("Canal existente");
     data.channels.push({ id, space_id: target, name: label });
   } else if (operation === "profile")
-    data.profiles = [{ user_id: "local", nickname: label }];
+    data.profiles = [{ ...data.profiles[0],user_id: "local", nickname: label }];
   else throw Error("Requer conta online");
   return { data, id };
 }

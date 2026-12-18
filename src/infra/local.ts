@@ -15,6 +15,34 @@ function open() {
   }));
 }
 export const local = {
+  async change(action: import("../domain/chat").Change) {
+    const conn = await open();
+    let room = "";
+    await new Promise<void>((resolve, reject) => {
+      const tx = conn.transaction("messages", "readwrite"),
+        store = tx.objectStore("messages"),
+        req = store.get(action.mid);
+      req.onsuccess = () => {
+        const m: Message = req.result;
+        if (!m || m.author !== "local") return tx.abort();
+        room = m.room;
+        if ("replacement" in action) {
+          m.body = action.replacement;
+          m.edited = true;
+        } else {
+          const r = (m.reactions ??= {});
+          if (r.local === action.emoji) delete r.local;
+          else r.local = action.emoji;
+        }
+        store.put(m);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    const bus = new BroadcastChannel("aura1000");
+    bus.postMessage(room);
+    bus.close();
+  },
   async save(d: Draft) {
     const conn = await open();
     await new Promise<void>((resolve, reject) => {
