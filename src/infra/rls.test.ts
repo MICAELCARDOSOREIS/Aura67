@@ -115,7 +115,94 @@ create publication supabase_realtime;`);
     ).toEqual([{ size: 100 }]);
     await as(c);
     expect((await db.query("select * from music")).rows).toEqual([]);
+
+    // Cargos e permissões avançadas (202612170005_roles.sql)
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170005_roles.sql", "utf8"),
+    );
+    await as(a);
+    await db.query("select set_member_role($1, $2, 'admin')", [space, b]);
+    const inviteForC = await rpc("invite", space);
+    await as(c);
+    await rpc("join", inviteForC);
+    await as(b);
+    const adminChannel = (
+      await db.query<{ result: string }>(
+        "select manage_space('channel','Moderacao',$1) as result",
+        [space],
+      )
+    ).rows[0].result;
+    expect(adminChannel).toBeTruthy();
+    await db.query("select set_member_role($1, $2, 'moderator')", [space, c]);
+    await expect(
+      db.query("select set_member_role($1, $2, 'admin')", [space, c]),
+    ).rejects.toThrow(/Permissão insuficiente/);
+    await expect(
+      db.query("select set_member_role($1, $2, 'member')", [space, a]),
+    ).rejects.toThrow(/proprietário/);
+
+    // Moderação de mensagens pelo moderador
+    await as(a);
+    const modMsgId = crypto.randomUUID();
+    await db.query("insert into messages(id,room,body) values($1,$2,'apagar')", [
+      modMsgId,
+      room,
+    ]);
+    await as(c);
+    await db.query("select delete_message($1)", [modMsgId]);
+    expect(
+      (await db.query("select * from messages where id=$1", [modMsgId])).rows,
+    ).toEqual([]);
+
+    // Rate limit anti-abuso (202612170006_rate_limit.sql)
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170006_rate_limit.sql", "utf8"),
+    );
+    await as(a);
+    for (let i = 0; i < 15; i++) {
+      await db.query("insert into messages(id,room,body) values(gen_random_uuid(),$1,$2)", [
+        adminChannel,
+        `burst-${i}`,
+      ]);
+    }
+    await expect(
+      db.query("insert into messages(id,room,body) values(gen_random_uuid(),$1,'burst-16')", [
+        adminChannel,
+      ]),
+    ).rejects.toThrow(/Limite de envio excedido/);
+
+    // Anexos R2 (202612170007_attachments.sql)
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170007_attachments.sql", "utf8"),
+    );
+    await as(a);
+    const attach = (key: string) => db.query(
+      "select send_attachment(gen_random_uuid(),$1,'Arquivo',$2,'doc.pdf','application/pdf',1024)",
+      [room,key],
+    );
+    const before = await read(room);
+    await expect(attach(`${room}/${b}/arquivo`)).rejects.toThrow();
+    expect(await read(room)).toBe(before);
+    await attach(`${room}/${a}/arquivo`);
+    expect(
+      (await db.query("select filename from attachments where room=$1", [room])).rows,
+    ).toEqual([{ filename: "doc.pdf" }]);
+
+    // Notificações push (202612170008_push.sql)
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170008_push.sql", "utf8"),
+    );
+    await as(a);
+    await db.query(
+      "insert into push_subscriptions(endpoint,p256dh,auth) values('https://push.test/a','p1','a1')",
+    );
+    await as(b);
+    expect((await db.query("select * from push_subscriptions")).rows).toEqual([]);
   } finally {
     await db.close();
   }
-}, 30000);
+}, 45000);

@@ -73,6 +73,28 @@ export const local = {
       req.onerror = () => reject(req.error);
     });
   },
+  async remove(id: string) {
+    const conn = await open();
+    let room = "";
+    await new Promise<void>((resolve, reject) => {
+      const tx = conn.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      const get = store.get(id);
+      get.onsuccess = () => {
+        if (get.result) {
+          room = (get.result as Message).room;
+          store.delete(id);
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    if (room) {
+      const bus = new BroadcastChannel("aura1000");
+      bus.postMessage(room);
+      bus.close();
+    }
+  },
   watch(room: string, refresh: () => void) {
     const bus = new BroadcastChannel("aura1000");
     bus.onmessage = (e) => {

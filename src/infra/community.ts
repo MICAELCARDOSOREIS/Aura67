@@ -2,21 +2,33 @@ import {
   initial,
   changeLocal,
   type Directory,
+  type RosterEntry,
   type validate,
 } from "../domain/community";
+import { assignableRoleSchema, type AssignableRole } from "../domain/roles";
 import { client } from "./container";
 const key = "aura1000.directory";
-const local = (): Directory =>
-  JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
+const local = (): Directory => {
+  const stored: Directory = JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
+  return {
+    ...stored,
+    roster:
+      stored.roster ??
+      stored.spaces
+        .filter((s) => s.owner_id === "local")
+        .map((s) => ({ space_id: s.id, user_id: "local", role: "owner" as const })),
+  };
+};
 export const community = {
   async load(): Promise<Directory> {
     if (!client) return local();
-    const [spaces, channels, contacts, profiles, members] = await Promise.all(
-      ["spaces", "channels", "contacts", "profiles", "members"].map((table) =>
-        client!.from(table).select("*"),
-      ),
-    );
-    for (const r of [spaces, channels, contacts, profiles, members])
+    const [spaces, channels, contacts, profiles, members, roster] =
+      await Promise.all(
+        ["spaces", "channels", "contacts", "profiles", "members", "roster"].map(
+          (table) => client!.from(table).select("*"),
+        ),
+      );
+    for (const r of [spaces, channels, contacts, profiles, members, roster])
       if (r.error) throw r.error;
     const base = members.data?.length ? initial : { spaces: [], channels: [] };
     return {
@@ -24,7 +36,22 @@ export const community = {
       channels: [...base.channels, ...channels.data!],
       contacts: contacts.data!,
       profiles: profiles.data!,
+      roster: (roster.data ?? []) as RosterEntry[],
     };
+  },
+  async setRole(
+    spaceId: string,
+    memberId: string,
+    nextRole: AssignableRole,
+  ): Promise<void> {
+    const role = assignableRoleSchema.parse(nextRole);
+    if (!client) throw Error("Requer conta online");
+    const { error } = await client.rpc("set_member_role", {
+      space_id: spaceId,
+      member_id: memberId,
+      next_role: role,
+    });
+    if (error) throw error;
   },
   async run(
     user: string,

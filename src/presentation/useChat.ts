@@ -1,4 +1,6 @@
+import { uploadAttachment, downloadAttachment } from "../infra/attachments";
 import {drafts} from "../infra/drafts";
+import { recordEvent } from "../infra/telemetry";
 import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -105,7 +107,22 @@ export function useChat(user: string, room: Draft["room"]) {
     return () => window.removeEventListener("online", reconcile);
   }, [cache, room, user]);
   const send = useMutation({
-    mutationFn: (d: Draft) => chat.send(d.room, d.body, d.id),
+    mutationFn: async (d: Draft) => {
+      const start = performance.now();
+      try {
+        await chat.send(d.room, d.body, d.id);
+        recordEvent("send_latency", "message_sent", {
+          durationMs: performance.now() - start,
+          ok: true,
+        });
+      } catch (err) {
+        recordEvent("send_latency", "message_failed", {
+          durationMs: performance.now() - start,
+          ok: false,
+        });
+        throw err;
+      }
+    },
     retry: 1,
     onSettled: () => { sending.current = false; },
     onSuccess: (_, d) => {
@@ -113,6 +130,27 @@ export function useChat(user: string, room: Draft["room"]) {
       edit("");
       setPending(undefined);
       void cache.invalidateQueries({ queryKey: [user, d.room] });
+    },
+  });
+  const upload = useMutation({
+    mutationFn: (file: File) => uploadAttachment(room, file, crypto.randomUUID()),
+    onSuccess: () => cache.invalidateQueries({ queryKey: [user, room] }),
+  });
+  const download = useMutation({
+    mutationFn: async (file: {object_key:string; filename:string}) => {
+      const blob = await downloadAttachment(room, file.object_key);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => chat.remove(id),
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: [user, room] });
     },
   });
   function submit() {
@@ -133,5 +171,6 @@ export function useChat(user: string, room: Draft["room"]) {
       send.reset();
     },
     send,
+    upload, download, remove,
   };
 }

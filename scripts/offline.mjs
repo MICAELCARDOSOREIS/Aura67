@@ -6,6 +6,7 @@ export function generateWorker(out) {
     "index.html",
     "manifest.webmanifest",
     "marca.svg",
+    "serra.svg",
     "192.png",
     "512.png",
     ...readdirSync(out + "/_next/static", { recursive: true })

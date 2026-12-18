@@ -18,15 +18,27 @@ const remote = {
     if (error) throw error;
   },
   async list(room: string) {
-    const { data, error } = await client!
+    const history = (fields: string) => client!
       .from("messages")
-      .select("*")
+      .select(fields)
       .eq("room", room)
       .order("created", { ascending: false })
       .order("id", { ascending: false })
       .limit(100);
+    let result = await history("*,attachments(object_key,filename)");
+    // Durante a atualização, o PostgREST pode ainda não conhecer a relação.
+    if (result.error?.code === "PGRST200") result = await history("*");
+    if (result.error) throw result.error;
+    return (result.data as unknown as Message[]).reverse().map((message) => {
+      const files = message.attachments;
+      return files && !Array.isArray(files)
+        ? { ...message, attachments: [files] }
+        : message;
+    });
+  },
+  async remove(id: string) {
+    const { error } = await client!.rpc("delete_message", { message_id: id });
     if (error) throw error;
-    return data.reverse() as Message[];
   },
   watch(room: string, refresh: () => void) {
     const channel = client!
@@ -34,7 +46,7 @@ const remote = {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "messages",
           filter: "room=eq." + room,
@@ -53,6 +65,7 @@ const source = client ? remote : local;
 const repository: Repository = {
   save: (d) => source.save(d),
   list: (room) => source.list(room),
+  remove: (id) => source.remove(id),
 };
 export const chat = new Chat(repository);
 export const watch = source.watch;

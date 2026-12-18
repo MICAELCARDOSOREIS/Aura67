@@ -72,8 +72,32 @@ test("não encontra violações automatizadas WCAG no modo local", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page.getByText("Comece a conversa")).toBeVisible();
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(result.violations).toEqual([]);
+});
+
+test("exporta o histórico local em JSON e Markdown", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Mensagem", { exact: true }).fill("Registro de teste");
+  await page.getByLabel("Enviar mensagem", { exact: true }).click();
+  await expect(page.getByText("Registro de teste")).toBeVisible();
+  await page.getByRole("button", { name: "Minha conta" }).click();
+  await page.getByText("Dados e backup", {exact:true}).click();
+  for (const format of ["JSON", "Markdown"]) {
+    const pending = page.waitForEvent("download");
+    await page.getByRole("button", {name:"Exportar " + format}).click();
+    const download = await pending;
+    const stream = await download.createReadStream();
+    let content = "";
+    stream.setEncoding("utf8");
+    for await (const chunk of stream) content += chunk;
+    if (format === "JSON") {
+      const data = JSON.parse(content);
+      expect(data.mode).toBe("local");
+      expect(data.channels[0].messages[0].body).toBe("Registro de teste");
+    } else expect(content).toContain("Registro de teste");
+  }
 });

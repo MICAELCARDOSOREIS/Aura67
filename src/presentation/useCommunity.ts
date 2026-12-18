@@ -1,7 +1,15 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { validate, type Action } from "../domain/community";
+import {
+  can,
+  canAssignRole,
+  type AssignableRole,
+  type Role,
+} from "../domain/roles";
 import { community } from "../infra/community";
+import { exportWorkspace } from "../infra/export";
+import { enablePush, disablePush, pushSupportState } from "../infra/push";
 import { useRoom } from "./useChat";
 export function useCommunity(user: string) {
   const cache = useQueryClient();
@@ -77,18 +85,82 @@ export function useCommunity(user: string) {
       );
     },
   });
+  const members =
+    space && data?.roster
+      ? data.roster.filter((r) => r.space_id === space.id)
+      : [];
+  const myRole: Role | undefined = space
+    ? (members.find((r) => r.user_id === user)?.role ??
+      (space.owner_id === user ? "owner" : "member"))
+    : undefined;
+  const roleMutation = useMutation({
+    mutationFn: ({
+      spaceId,
+      memberId,
+      nextRole,
+    }: {
+      spaceId: string;
+      memberId: string;
+      nextRole: AssignableRole;
+    }) => community.setRole(spaceId, memberId, nextRole),
+    onMutate: () => tell(""),
+    onError: () =>
+      tell("Não foi possível alterar o cargo. Confira suas permissões."),
+    onSuccess: async () => {
+      await query.refetch();
+      tell("Cargo atualizado.");
+    },
+  });
+  const task = useMutation({
+    mutationFn: async (action: "enable" | "disable" | "json" | "markdown") => {
+      if (action === "enable")
+        return (await enablePush()) === "granted"
+          ? "Notificações ativadas."
+          : "Permissão para notificações não concedida.";
+      if (action === "disable") {
+        await disablePush();
+        return "Notificações desativadas.";
+      }
+      if (!data) throw Error("Dados indisponíveis");
+      await exportWorkspace(data, action);
+      return "Arquivo gerado.";
+    },
+    onMutate: () => tell(""),
+    onSuccess: (message) => tell(message),
+    onError: (_, action) =>
+      tell(
+        action === "json" || action === "markdown"
+          ? "Falha ao ler os canais. Nenhum arquivo foi gerado."
+          : "Não foi possível atualizar as notificações. Confira a conexão e as permissões.",
+      ),
+  });
+  const pushState = pushSupportState();
   return {
+    pushState,
+    task: task.mutate,
+    pushAvailable: !["unsupported", "unconfigured"].includes(pushState),
     query,
     space,
     channels,
     active,
     incoming,
+    members,
+    myRole,
+    canCreateChannel: can(myRole, "create_channel"),
+    canCreateInvite: can(myRole, "create_invite"),
+    canModerate: can(myRole, "moderate_messages"),
+    canManageRoles: can(myRole, "manage_roles"),
+    canAssign: (targetRole: Role, nextRole: AssignableRole) =>
+      canAssignRole(myRole, targetRole, nextRole),
+    setRole: (spaceId: string, memberId: string, nextRole: AssignableRole) =>
+      roleMutation.mutate({ spaceId, memberId, nextRole }),
     name,
     title,
     notice,
+    clearNotice: () => tell(""),
     select,
     pick,
-    busy: mutation.isPending,
+    busy: task.isPending || mutation.isPending || roleMutation.isPending,
     run: (op: Action, value = "", target?: string) =>
       mutation.mutate({ op, value, target }),
   };

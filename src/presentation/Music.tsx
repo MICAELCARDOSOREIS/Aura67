@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Music2 } from "lucide-react";
+import { Music2, Search } from "lucide-react";
 import { videoId } from "../domain/music";
 import { playlist } from "../infra/music";
+import { searchYouTube, type MusicSearchResult } from "../infra/musicSearch";
 import { mountPlayer } from "../infra/youtube";
 import { Button } from "./button";
 function useMusic(room: string, user: string) {
@@ -15,8 +16,14 @@ function useMusic(room: string, user: string) {
     refetchInterval: user === "local" ? false : 30000,
   });
   const [link, setLink] = useState("");
+  const [term, setTerm] = useState("");
+  const [results, setResults] = useState<MusicSearchResult[]>([]);
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const search = useMutation({
+    mutationFn: (q: string) => searchYouTube(q),
+    onSuccess: (items) => setResults(items),
+  });
   const { mutate, isPending, isError } = useMutation({
     mutationFn: async (action: string | number) =>
       repo.change(typeof action === "number" ? action : videoId(action)),
@@ -49,10 +56,17 @@ function useMusic(room: string, user: string) {
     ref,
     link,
     setLink,
+    term,
+    setTerm,
+    results,
+    searching: search.isPending,
+    searchError: search.isError,
+    search: () => search.mutate(term),
     isPending,
     isError,
     failed,
     add: () => mutate(link),
+    addId: (id: string) => mutate(`https://youtu.be/${id}`),
     skip: () => mutate(revision),
     videos,
     unavailable: query.isError,
@@ -63,6 +77,54 @@ function Queue({ room, user }: { room: string; user: string }) {
   const m = useMusic(room, user);
   return (
     <div className="queue" id={`music-queue-${room}`}>
+      <h2>Fila de música</h2>
+      {user !== "local" && (
+        <form
+          className="queue-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.search();
+          }}
+        >
+          <label htmlFor={`youtube-search-${room}`}>Pesquisar no YouTube</label>
+          <input
+            id={`youtube-search-${room}`}
+            placeholder="Busque por música ou artista"
+            maxLength={80}
+            required
+            readOnly={m.searching}
+            value={m.term}
+            onChange={(e) => m.setTerm(e.target.value)}
+          />
+          <Button variant="ghost" disabled={m.searching}>
+            <Search size={15} />
+            Buscar
+          </Button>
+        </form>
+      )}
+      {m.searchError && (
+        <p role="alert">
+          Pesquisa indisponível. Verifique a configuração da YouTube Data API.
+        </p>
+      )}
+      {m.results.length > 0 && (
+        <ul className="search-results" aria-label="Resultados do YouTube">
+          {m.results.map((item) => (
+            <li key={item.id}>
+              <span>
+                <strong>{item.title}</strong> · {item.channel}
+              </span>
+              <Button
+                variant="ghost"
+                disabled={m.isPending}
+                onClick={() => m.addId(item.id)}
+              >
+                Adicionar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form
         className="queue-form"
         onSubmit={(e) => {
@@ -117,8 +179,16 @@ function Queue({ room, user }: { room: string; user: string }) {
     </div>
   );
 }
-export function Music(props: { room: string; user: string }) {
-  const [open, set] = useState(false);
+export function Music({
+  open,
+  toggle,
+  ...props
+}: {
+  room: string;
+  user: string;
+  open: boolean;
+  toggle: () => void;
+}) {
   return (
     <div className="music">
       <Button
@@ -127,7 +197,8 @@ export function Music(props: { room: string; user: string }) {
         aria-expanded={open}
         aria-label={open ? "Fechar fila de música" : "Abrir fila de música"}
         aria-controls={open ? `music-queue-${props.room}` : undefined}
-        onClick={() => set(!open)}
+        title="Fila de música"
+        onClick={toggle}
       >
         <Music2 size={16} />
         {open ? "Fechar fila" : "Fila de música"}

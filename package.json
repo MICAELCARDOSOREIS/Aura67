@@ -9,12 +9,19 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "test:load": "k6 run tests/carga.js",
+    "test:load:messages": "k6 run tests/carga-mensagens.js",
     "db:check": "node scripts/database.mjs",
     "db:apply": "node scripts/database.mjs --apply",
+    "db:backup": "node scripts/backup.mjs",
     "postbuild": "node scripts/build-offline.mjs && node scripts/check-public.mjs",
-    "calls:prepare": "node scripts/sdk.mjs"
+    "calls:prepare": "node scripts/sdk.mjs",
+    "prebuild": "node scripts/sdk.mjs",
+    "predev": "node scripts/sdk.mjs",
+    "push:enable": "node scripts/enable-push.mjs"
   },
   "dependencies": {
+    "@cloudflare/realtimekit": "2.2.0",
+    "@cloudflare/realtimekit-ui": "2.2.0",
     "@supabase/supabase-js": "2.120.0",
     "@tanstack/react-query": "5.101.2",
     "class-variance-authority": "0.7.1",

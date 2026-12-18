@@ -1,18 +1,22 @@
 import { z } from "zod";
 import { rooms } from "./chat";
+import type { Role } from "./roles";
 export type Space = { id: string; name: string; owner_id: string };
 export type Channel = { id: string; name: string; space_id: string | null };
+export type RosterEntry = { space_id: string; user_id: string; role: Role };
 export type Directory = {
   spaces: Space[];
   channels: Channel[];
   contacts: { sender: string; recipient: string; room: string | null }[];
   profiles: { user_id: string; nickname: string }[];
+  roster?: RosterEntry[];
 };
 export const initial: Directory = {
   spaces: [{ id: "home", name: "Início", owner_id: "" }],
   channels: rooms.map((id) => ({ name: id, id, space_id: "home" })),
   contacts: [],
   profiles: [],
+  roster: [],
 };
 export type Action =
   | "create"

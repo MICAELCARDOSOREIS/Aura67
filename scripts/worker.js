@@ -62,3 +62,39 @@ self.addEventListener("fetch", (event) => {
     })(),
   );
 });
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const title =
+    typeof payload.title === "string" && payload.title.trim()
+      ? payload.title.slice(0, 64)
+      : "aura67";
+  const body =
+    typeof payload.channel === "string" && payload.channel.trim()
+      ? `Nova atividade em #${payload.channel.slice(0, 32)}`
+      : "Nova atividade na sua comunidade";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/192.png",
+      badge: "/192.png",
+      tag: "aura67-activity",
+      data: { url: "/" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const win of list) {
+        if ("focus" in win) return win.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("/");
+    }),
+  );
+});

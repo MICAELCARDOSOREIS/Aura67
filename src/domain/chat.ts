@@ -6,10 +6,11 @@ const draft = z.object({
   id: z.uuid(),
 });
 export type Draft = z.infer<typeof draft>;
-export type Message = Draft & { author: string; created: string };
+export type Message = Draft & { author: string; created: string; attachments?: {object_key:string; filename:string}[] };
 export interface Repository {
   save(d: Draft): Promise<void>;
   list(room: string): Promise<Message[]>;
+  remove?(id: string): Promise<void>;
 }
 export class Chat {
   constructor(private repo: Repository) {}
@@ -18,5 +19,9 @@ export class Chat {
   }
   history(room: string) {
     return this.repo.list(z.union([z.enum(rooms), z.uuid()]).parse(room));
+  }
+  async remove(id: string) {
+    if (!this.repo.remove) throw Error("Remoção indisponível");
+    await this.repo.remove(z.uuid().parse(id));
   }
 }

@@ -4,7 +4,7 @@ Comunidades, mensagens e fila de música em desenvolvimento. Veja [ativação e 
 
 ## Executar
 
-Com Node 24, use `npm ci --ignore-scripts` e `npm run dev`. Abra http://localhost:3000. Sem configuração, as mensagens ficam no IndexedDB da origem e o BroadcastChannel avisa outras abas do mesmo navegador. Não há comunicação entre computadores nesse modo. A lista exibe até 100 mensagens por canal. A retenção no disco ainda não tem limite.
+Com Node 24, use `npm ci --ignore-scripts` e `npm run dev`. Abra http://localhost:3000. Sem configuração, as mensagens ficam no IndexedDB da origem e o BroadcastChannel avisa outras abas do mesmo navegador. Não há comunicação entre computadores nesse modo. A lista exibe até 100 mensagens por canal.
 
 ## Configurar a comunidade privada
 
@@ -14,7 +14,7 @@ O adaptador usa Postgres Changes e consulta periódica de 30 segundos. Para homo
 
 ## Web e Windows
 
-`npm run build` gera out/ para hospedagem estática HTTPS na Vercel e para inclusão no aplicativo. O manifesto inclui ícones de 192 e 512 px. Sem garantia de abertura offline. Serviços com chaves privadas devem executar fora do pacote estático.
+`npm run build` gera out/ para hospedagem estática HTTPS na Vercel e para inclusão no aplicativo. O manifesto inclui ícones de 192 e 512 px. Após a primeira carga completa e a ativação do service worker, a interface pode reabrir sem rede. Apenas o modo local permite ler e enviar mensagens offline. Serviços com chaves privadas devem executar fora do pacote estático.
 
 No Windows x64 com Rust MSVC, Build Tools C++, WebView2 e Node, instale a CLI com `cargo install tauri-cli --version "^2" --locked`. Rode `cargo tauri dev` ou `cargo tauri build --bundles nsis`. O instalador por usuário fica em src-tauri/target/release/bundle/nsis/. A CI guarda o artefato aura67-windows-x64 após testes. Configure as duas variáveis públicas do Supabase em Actions Variables para builds conectados. O aplicativo usa armazenamento separado do navegador. Nenhuma permissão de shell ou arquivos foi solicitada.
 
@@ -22,7 +22,7 @@ No Windows x64 com Rust MSVC, Build Tools C++, WebView2 e Node, instale a CLI co
 
 O nome e o identificador Tauri mudaram para aura67 (`app.aura67.desktop`). O Windows poderá tratar essa versão como um aplicativo separado da instalação aura1000; não há migração automática dessa instalação nem de seus dados. Os nomes de armazenamento, cache e integração Supabase existentes permanecem estáveis para preservar dados e conexões.
 
-Antes de distribuir, versionar Cargo.lock gerado, testar em Windows limpo, verificar CSP, login, atualização e desinstalação, assinar o binário e o instalador. O fluxo atual não publica releases.
+Antes de distribuir, testar em Windows limpo, verificar CSP, login, atualização e desinstalação, assinar o binário e o instalador. A CI de validação gera um artefato. O fluxo de publicação é acionado por tags.
 
 ## Verificar
 
@@ -32,16 +32,16 @@ Antes de distribuir, versionar Cargo.lock gerado, testar em Windows limpo, verif
 
 ## Próximas etapas
 
-1. Validar o fluxo conectado, ampliar cargos e notificações e testar recuperação de sessão.
-2. Homologar RealtimeKit e implementar consentimento, R2 e YouTube Data API.
-3. Medir carga de mensagens, integrar monitoramento, validar acessibilidade, empacotar e assinar Windows e implantar na Vercel.
+1. Validar o fluxo conectado, testar os quatro cargos e a recuperação de sessão com contas reais.
+2. Validar chamadas em redes distintas, incluindo captura de tela física, e entrega push nos navegadores de destino. Veja a configuração dos Workers e das funções em docs/operacao.md.
+3. Medir carga de mensagens, validar o destino da telemetria e a acessibilidade manual, empacotar e assinar Windows e implantar na Vercel.
 
-## Retenção
+## Retenção e backup
 
 - O modo local mantém no máximo 100 mensagens por canal no IndexedDB.
 - O modo remoto mantém no máximo 100 mensagens por canal por meio da migração `202612170004_retention.sql`.
 - Não há ainda janela temporal de retenção: mensagens antigas são removidas por limite de quantidade após novos envios.
-- Backups, exportações e auditoria não estão implementados.
+- A exportação de conversas em JSON e Markdown está disponível no painel de comunidade; para backup lógico autenticado do PostgreSQL com checksum SHA-256, use `npm run db:backup`.
 
 ## Reconexão
 

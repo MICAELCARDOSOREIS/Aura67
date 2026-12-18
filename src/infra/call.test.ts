@@ -39,3 +39,24 @@ it("ignora o cargo enviado pelo navegador e devolve só o token de participante"
     preset_name: "guest",
   });
 });
+
+it("autoriza sinalização temporária só após validar a associação ao canal", async () => {
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: "user" }))
+    .mockResolvedValueOnce(Response.json([{ id: room }]));
+  const env: Record<string, string> = {
+    CALL_GATEWAY: "wss://sala.test",
+    CALL_SIGNING_KEY: "segredo",
+    SUPABASE_URL: config.SUPABASE_URL,
+  };
+  const r = await handle(request(), (k: string) => env[k], send);
+  const body = await r.json();
+  expect(body.gateway).toBe(env.CALL_GATEWAY);
+  const [data, sig] = body.token.split(".");
+  const claim = JSON.parse(Buffer.from(data, "base64url").toString());
+  expect(claim).toMatchObject({ room, uid: "user" });
+  expect(claim.expires - Date.now()).toBeLessThanOrEqual(60000);
+  expect(sig).toMatch(/^[a-f0-9]{64}$/);
+  expect(body.token).not.toContain("segredo");
+});

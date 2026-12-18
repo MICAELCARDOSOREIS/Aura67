@@ -1,209 +1,570 @@
 "use client";
+import { Landscape } from "../src/presentation/Landscape";
 import { Music } from "../src/presentation/Music";
 import { Call } from "../src/presentation/Call";
 import { createCache } from "../src/presentation/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
-import { ArrowUp, LogOut, MessageCircle, HardDrive, Cloud } from "lucide-react";
+import {
+  SendHorizontal,
+  Hash,
+  AtSign,
+  Users,
+  Search,
+  Smile,
+  PlusCircle,
+  Trash2,
+  Copy,
+  Check,
+  X,
+} from "lucide-react";
 import { useAccount, useChat } from "../src/presentation/useChat";
 import { rooms, type Draft } from "../src/domain/chat";
 import { Button } from "../src/presentation/button";
 import { Community } from "../src/presentation/Community";
+import { installGlobalMonitoring } from "../src/infra/telemetry";
 const ideas = [
   ["Qual foi a melhor parte do seu dia?", "O que vocês estão fazendo hoje?"],
   ["Que música está no repeat?", "Me indiquem um álbum!"],
   ["Quem topa uma partida?", "Qual jogo vocês recomendam?"],
 ];
-function Landscape() {
-  return (
-    <div className="welcome-mark" aria-hidden="true">
-      <MessageCircle size={34} strokeWidth={1.6} />
-    </div>
-  );
-}
 function Conversation({
   user,
   room,
   title,
   nickname,
+  canModerate,
+  members,
+  direct,
 }: {
   title: string;
   nickname: string;
   user: string;
   room: Draft["room"];
+  canModerate: boolean;
+  members: { id: string; name: string }[];
+  direct: boolean;
 }) {
-  const { query, text, edit, send, submit } = useChat(user, room);
+  const { query, text, edit, send, submit, remove, upload, download } = useChat(
+    user,
+    room,
+  );
+  const [panel, setPanel] = useState<"music" | "members" | null>(null);
+  const showMembers = panel === "members";
+  const [copied, setCopied] = useState("");
+  const [copyFailed, setCopyFailed] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(""), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open], :popover-open")) return;
+      if (e.key === "Escape" && panel) {
+        actions.current
+          ?.querySelector<HTMLButtonElement>(
+            panel === "music" ? ".music-toggle" : "[aria-pressed]",
+          )
+          ?.focus();
+        setPanel(null);
+      }
+    }
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, [panel]);
+  const [filter, setFilter] = useState("");
+  const term = filter.trim().toLocaleLowerCase("pt-BR");
+  const visible = query.data?.filter((m) =>
+    m.body.toLocaleLowerCase("pt-BR").includes(term),
+  );
+  const authorName = (id: string) =>
+    id === user
+      ? nickname
+      : (members.find((m) => m.id === id)?.name ?? id.slice(0, 8));
+  const ChannelIcon = direct ? AtSign : Hash;
   const feed = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const last = query.data?.at(-1);
   const shouldStick = useRef(true);
   const [unread, setUnread] = useState(false);
+  const uploading = upload.isPending;
+  const uploadNotice = download.isError
+    ? "Falha ao baixar o anexo."
+    : upload.isError
+      ? "Falha no envio. Confira o tipo, o limite de 10 MB e a conexão."
+      : upload.isSuccess
+        ? "Arquivo enviado."
+        : "";
+  function handleFile(file: File | undefined) {
+    if (!file) return;
+    download.reset();
+    upload.mutate(file);
+    if (fileInput.current) fileInput.current.value = "";
+  }
   useEffect(() => {
     const el = feed.current;
     if (!el) return;
     if (shouldStick.current) {
       el.scrollTop = el.scrollHeight;
       setUnread(false);
-    } else if (last) {
+    } else if (last && !term) {
       setUnread(true);
     }
-  }, [last?.id, last]);
+  }, [last?.id, term]);
   return (
     <section className="conversation" aria-labelledby={`channel-${room}`}>
       <div className="conversation-head">
         <div className="channel-heading">
-          <span className="channel-mark" aria-hidden="true">
-            <MessageCircle size={18} />
-          </span>
-          <div>
-            <p className="eyebrow">Conversa</p>
-            <h1 id={`channel-${room}`}>{title}</h1>
-          </div>
+          <ChannelIcon size={24} aria-hidden="true" />
+          <h1 id={`channel-${room}`}>{title}</h1>
         </div>
-        <div className="conversation-actions">
+        <div className="conversation-actions" ref={actions}>
           {user !== "local" && <Call room={room} />}
-          <Music user={user} room={room} />
+          <Music
+            user={user}
+            room={room}
+            open={panel === "music"}
+            toggle={() => setPanel(panel === "music" ? null : "music")}
+          />
+          {!direct && (
+            <Button
+              variant="ghost"
+              title="Membros"
+              aria-label="Mostrar membros"
+              aria-pressed={showMembers}
+              onClick={() => setPanel(showMembers ? null : "members")}
+            >
+              <Users size={21} />
+            </Button>
+          )}
+          <label className="channel-search">
+            <input
+              type="search"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setFilter("");
+                  input.current?.focus();
+                }
+              }}
+              aria-label="Buscar nas mensagens carregadas"
+              placeholder="Buscar"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {!filter && <Search size={16} />}
+          </label>
         </div>
       </div>
-      <div
-        ref={feed}
-        className="feed"
-        role="log"
-        aria-label={`Mensagens em ${title}`}
-        aria-live="polite"
-        aria-relevant="additions"
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          shouldStick.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 96;
-          if (shouldStick.current) setUnread(false);
-        }}
-      >
-        {query.isPending ? (
-          <p>Carregando conversas…</p>
-        ) : query.isError ? (
-          <Button onClick={() => query.refetch()}>
-            Falha na leitura. Tentar novamente
-          </Button>
-        ) : null}
-        {query.data?.length === 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="welcome"
+      <div className="chat-body">
+        <div className="chat-stream">
+          {term && (
+            <div className="search-summary" role="status">
+              <span>
+                {visible?.length === 1
+                  ? "1 resultado"
+                  : (visible?.length ?? 0) + " resultados"}{" "}
+                nas mensagens carregadas
+              </span>
+              <button
+                aria-label="Limpar busca"
+                onClick={() => {
+                  setFilter("");
+                  input.current?.focus();
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
+          <div
+            ref={feed}
+            className="feed"
+            role="log"
+            aria-label={`Mensagens em ${title}`}
+            aria-live="polite"
+            aria-relevant="additions"
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              shouldStick.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+              if (shouldStick.current) setUnread(false);
+            }}
           >
-            <Landscape />
-            <h2>Comece a conversa</h2>
-            <p>Envie a primeira mensagem em #{title}.</p>
-            <div className="ideas">
-              {ideas[
-                Math.max(
-                  0,
-                  rooms.findIndex((r) => r === title),
-                )
-              ].map((s) => (
+            {query.isPending ? (
+              <p>Carregando conversas…</p>
+            ) : query.isError ? (
+              <Button onClick={() => query.refetch()}>
+                Falha na leitura. Tentar novamente
+              </Button>
+            ) : null}
+            {term && visible?.length === 0 && (
+              <p>Nenhuma mensagem encontrada.</p>
+            )}
+            {!term && query.data && query.data.length < 100 && (
+              <motion.div
+                initial={false}
+                animate={{ opacity: 1 }}
+                className={
+                  query.data.length ? "welcome" : "welcome empty-channel"
+                }
+              >
+                {query.data.length === 0 ? (
+                  <Landscape />
+                ) : (
+                  <span className="intro-symbol">
+                    <ChannelIcon size={48} />
+                  </span>
+                )}
+                <h2>{direct ? title : "Boas-vindas a #" + title + "!"}</h2>
+                <p>
+                  {direct
+                    ? "Este é o início da sua conversa com " + title + "."
+                    : "Este é o início do canal #" + title + "."}
+                </p>
+                {query.data.length === 0 && (
+                  <>
+                    {" "}
+                    <h3>Comece a conversa</h3>
+                    <div className="ideas">
+                      {ideas[
+                        Math.max(
+                          0,
+                          rooms.findIndex((r) => r === title),
+                        )
+                      ].map((s, i) => (
+                        <Button
+                          key={s}
+                          variant="ghost"
+                          disabled={send.isPending}
+                          onClick={() => {
+                            edit(s);
+                            input.current?.focus();
+                          }}
+                        >
+                          <span aria-hidden="true">
+                            {
+                              (title === "jogos"
+                                ? ["🎮", "🕹️"]
+                                : title === "música"
+                                  ? ["🎧", "💿"]
+                                  : ["👋", "💬"])[i]
+                            }
+                          </span>
+                          {s}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}{" "}
+              </motion.div>
+            )}
+            {visible?.map((m, index) => {
+              const previous = visible[index - 1];
+              const date = new Date(m.created);
+              const newDay =
+                !previous ||
+                date.toDateString() !==
+                  new Date(previous.created).toDateString();
+              const grouped =
+                !term &&
+                !newDay &&
+                previous.author === m.author &&
+                date.getTime() - Date.parse(previous.created) < 300000;
+              const time = date.toLocaleTimeString("pt-BR", {
+                timeStyle: "short",
+              });
+              return (
+                <Fragment key={m.id}>
+                  {newDay && (
+                    <div className="day-divider">
+                      {date.toLocaleDateString("pt-BR", { dateStyle: "long" })}
+                    </div>
+                  )}
+                  <article
+                    className={
+                      m.author === user ? "message message-own" : "message"
+                    }
+                    data-grouped={grouped}
+                    data-own={m.author === user}
+                  >
+                    {grouped ? (
+                      <time className="short-time" dateTime={m.created}>
+                        {time}
+                      </time>
+                    ) : (
+                      <span className="avatar" aria-hidden="true">
+                        {authorName(m.author).slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="message-content">
+                      <div className={grouped ? "sr-only" : "message-meta"}>
+                        <strong className="message-author">
+                          {authorName(m.author)}
+                        </strong>
+                        {!grouped && <time dateTime={m.created}>{time}</time>}
+                      </div>
+                      <div className="message-tools">
+                        <button
+                          type="button"
+                          title="Copiar mensagem"
+                          aria-label={
+                            copied === m.id
+                              ? "Mensagem copiada"
+                              : "Copiar mensagem"
+                          }
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(m.body);
+                              setCopied(m.id);
+                              setCopyFailed(false);
+                            } catch {
+                              setCopyFailed(true);
+                            }
+                          }}
+                        >
+                          {copied === m.id ? (
+                            <Check size={16} />
+                          ) : (
+                            <Copy size={16} />
+                          )}
+                        </button>
+                        {(m.author === user || canModerate) && (
+                          <button
+                            type="button"
+                            className="message-delete"
+                            title="Excluir mensagem"
+                            aria-label="Excluir mensagem"
+                            disabled={remove.isPending}
+                            onClick={() => remove.mutate(m.id)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
+                      <div className="body message-body">{m.body}</div>
+                      {m.attachments?.map((file) => (
+                        <Button
+                          key={file.object_key}
+                          variant="ghost"
+                          disabled={download.isPending}
+                          onClick={() => download.mutate(file)}
+                        >
+                          Baixar {file.filename}
+                        </Button>
+                      ))}
+                    </div>
+                  </article>
+                </Fragment>
+              );
+            })}
+          </div>
+          {copyFailed && (
+            <p role="alert" className="send-state">
+              Não foi possível copiar. Selecione o texto da mensagem.
+            </p>
+          )}
+          {remove.isError && (
+            <p role="alert" className="send-state">
+              Não foi possível excluir a mensagem.
+            </p>
+          )}
+          {unread && !term && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const el = feed.current;
+                if (el) el.scrollTop = el.scrollHeight;
+                shouldStick.current = true;
+                setUnread(false);
+              }}
+            >
+              Novas mensagens ↓
+            </Button>
+          )}
+          {send.isPaused ? (
+            <p className="send-state" role="status">
+              Aguardando conexão para enviar. Mantenha esta aba aberta.
+            </p>
+          ) : send.isPending ? (
+            <p className="send-status" role="status">
+              Enviando mensagem…
+            </p>
+          ) : null}
+          {send.isError && (
+            <p className="send-state send-state--error" role="alert">
+              Envio não confirmado. Revise sua conexão e tente enviar novamente.
+            </p>
+          )}
+          {uploadNotice && (
+            <p className="send-state" role="status">
+              {uploadNotice}
+            </p>
+          )}
+          <form
+            className="message-composer composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (text.trim()) {
+                shouldStick.current = true;
+                setFilter("");
+                input.current?.focus();
+              }
+              submit();
+            }}
+          >
+            {user !== "local" && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain"
+                  onChange={(e) => void handleFile(e.target.files?.[0])}
+                />
                 <Button
-                  key={s}
+                  type="button"
                   variant="ghost"
-                  disabled={send.isPending}
-                  onClick={() => {
-                    edit(s);
-                    input.current?.focus();
+                  aria-label="Anexar arquivo"
+                  disabled={uploading || send.isPending}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <PlusCircle size={23} />
+                </Button>
+              </>
+            )}
+            <div className="composer-field">
+              <label className="sr-only" htmlFor={`message-${room}`}>
+                Mensagem
+              </label>
+              <textarea
+                rows={1}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                ref={input}
+                id={`message-${room}`}
+                placeholder={
+                  direct ? "Mensagem para @" + title : "Escreva em #" + title
+                }
+                maxLength={2000}
+                readOnly={send.isPending}
+                value={text}
+                onChange={(e) => edit(e.target.value)}
+              />
+            </div>
+            {text.length >= 1800 && (
+              <small className="remaining">{2000 - text.length}</small>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Inserir emoji"
+              title="Inserir emoji"
+              disabled={send.isPending}
+              popoverTarget="chat-emoji"
+            >
+              <Smile size={23} />
+            </Button>
+            <div id="chat-emoji" popover="auto" className="emoji-list">
+              {[
+                "😀",
+                "😂",
+                "🥰",
+                "😎",
+                "😅",
+                "🥹",
+                "🤔",
+                "👀",
+                "👍",
+                "🙌",
+                "❤️",
+                "🎉",
+                "🔥",
+                "✨",
+                "🎮",
+                "🎧",
+              ].map((emoji) => (
+                <button
+                  type="button"
+                  key={emoji}
+                  disabled={text.length + emoji.length > 2000}
+                  onClick={(e) => {
+                    const field = input.current;
+                    const start = field?.selectionStart ?? text.length;
+                    const end = field?.selectionEnd ?? start;
+                    edit(text.slice(0, start) + emoji + text.slice(end));
+                    e.currentTarget.parentElement?.hidePopover();
+                    field?.focus();
+                    requestAnimationFrame(() =>
+                      field?.setSelectionRange(
+                        start + emoji.length,
+                        start + emoji.length,
+                      ),
+                    );
                   }}
                 >
-                  {s}
-                </Button>
+                  {emoji}
+                </button>
               ))}
             </div>
-          </motion.div>
-        )}
-        {query.data?.map((m) => (
-          <article
-            key={m.id}
-            className={m.author === user ? "message message-own" : "message"}
-            data-own={m.author === user}
-          >
-            <span className="avatar" aria-hidden="true">
-              {m.author === user ? "V" : m.author.slice(0, 2)}
-            </span>
-            <div className="message-content">
-              <div className="message-meta">
-                <strong className="message-author">
-                  {m.author === user ? nickname : m.author.slice(0, 8)}
-                </strong>
-                <time dateTime={m.created}>
-                  {new Date(m.created).toLocaleString("pt-BR", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  })}
-                </time>
-              </div>
-              <div className="body message-body">{m.body}</div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {unread && (
-        <Button
-          variant="ghost"
-          onClick={() => {
-            const el = feed.current;
-            if (el) el.scrollTop = el.scrollHeight;
-            shouldStick.current = true;
-            setUnread(false);
-          }}
-        >
-          Novas mensagens ↓
-        </Button>
-      )}
-      {send.isPaused ? (
-        <p className="send-state" role="status">
-          Aguardando conexão para enviar. Mantenha esta aba aberta.
-        </p>
-      ) : send.isPending ? (
-        <p className="send-status" role="status">
-          Enviando mensagem…
-        </p>
-      ) : null}
-      {send.isError && (
-        <p className="send-state send-state--error" role="alert">
-          Envio não confirmado. Revise sua conexão e tente enviar novamente.
-        </p>
-      )}
-      <form
-        className="message-composer composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <div className="composer-field">
-          <label htmlFor={`message-${room}`}>Mensagem</label>
-          <input
-            ref={input}
-            id={`message-${room}`}
-            placeholder={"Escreva em #" + title}
-            maxLength={2000}
-            readOnly={send.isPending}
-            value={text}
-            onChange={(e) => edit(e.target.value)}
-          />
+            <Button
+              aria-label="Enviar mensagem"
+              title="Enviar mensagem (Enter)"
+              disabled={!text.trim() || send.isPending}
+            >
+              <SendHorizontal size={21} />
+            </Button>
+          </form>
         </div>
-        <Button
-          aria-label="Enviar mensagem"
-          disabled={!text.trim() || send.isPending}
-        >
-          <ArrowUp size={20} />
-        </Button>
-      </form>
+        {showMembers && !direct && (
+          <aside className="member-list" aria-label="Membros">
+            <header>
+              <h2>Membros — {members.length}</h2>
+              <button
+                aria-label="Fechar membros"
+                onClick={() => {
+                  setPanel(null);
+                  actions.current
+                    ?.querySelector<HTMLButtonElement>("[aria-pressed]")
+                    ?.focus();
+                }}
+              >
+                <X size={17} />
+              </button>
+            </header>
+            {members.map((m) => (
+              <div key={m.id}>
+                <span aria-hidden="true" className="avatar">
+                  {m.name.slice(0, 1).toUpperCase()}
+                </span>
+                {m.name}
+              </div>
+            ))}
+          </aside>
+        )}
+      </div>
     </section>
   );
 }
 function Home() {
+  const account = useRef<HTMLDialogElement>(null);
   const { user, invalid, notice, login, logout, address, verify, reset } =
     useAccount();
   const [online, setOnline] = useState(true);
+  useEffect(() => installGlobalMonitoring(), []);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     update();
@@ -216,36 +577,20 @@ function Home() {
   }, []);
 
   return (
-    <main id="conteudo">
+    <main id="conteudo" className={user ? "workspace" : undefined}>
       <a className="skip-link" href="#conteudo-principal">
         Pular para o conteúdo
       </a>
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="aura67 — início">
-          <img src="/marca.svg" alt="" width="36" height="36" />
-          <span className="brand-word">
-            aura<span>67</span>
-          </span>
-        </a>
-        {user && (
-          <div className="account-status">
-            {user === "local" ? (
-              <>
-                <HardDrive size={16} aria-hidden="true" />
-                <span>Somente neste navegador</span>
-              </>
-            ) : (
-              <>
-                <Cloud size={16} aria-hidden="true" />
-                <span>Conectado à comunidade</span>
-                <Button variant="ghost" aria-label="Sair" onClick={logout}>
-                  <LogOut size={18} />
-                </Button>
-              </>
-            )}
-          </div>
-        )}
-      </header>
+      {!user && (
+        <header className="topbar">
+          <a className="brand" href="/" aria-label="aura67 — início">
+            <img src="/marca.svg" alt="" width="36" height="36" />
+            <span className="brand-word">
+              aura<span>67</span>
+            </span>
+          </a>
+        </header>
+      )}
       {!online && (
         <p className="connection-state" role="status">
           Sem conexão. As mensagens locais continuam disponíveis; o envio remoto
@@ -265,12 +610,11 @@ function Home() {
           </div>
         ) : !user ? (
           <div className="welcome auth-panel">
-            <Landscape />
-            <p className="eyebrow">Seu espaço, do seu jeito</p>
-            <h1>Converse com sua comunidade</h1>
+            <h1>{address ? "Confira seu e-mail" : "Boas-vindas ao aura67!"}</h1>
             <p className="auth-description">
-              Entre para acompanhar conversas, música e os espaços que vocês
-              criaram.
+              {address
+                ? "Digite o código para entrar na sua conta."
+                : "Entre para conversar com sua comunidade."}
             </p>
             {address ? (
               <form
@@ -324,14 +668,17 @@ function Home() {
             </p>
           </div>
         ) : (
-          <Community key={user} user={user}>
-            {(room, title, nickname) => (
+          <Community key={user} user={user} account={account} logout={logout}>
+            {(room, title, nickname, canModerate, members, direct) => (
               <Conversation
                 key={user + room}
                 user={user}
                 room={room}
                 title={title}
                 nickname={nickname}
+                canModerate={canModerate}
+                members={members}
+                direct={direct}
               />
             )}
           </Community>

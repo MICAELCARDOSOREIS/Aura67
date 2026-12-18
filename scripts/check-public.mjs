@@ -1,6 +1,6 @@
 import { loadEnvFile } from "node:process";
 import { existsSync, readdirSync, statSync, readFileSync } from "node:fs";
-if (existsSync(".env.local")) loadEnvFile(".env.local");
+for (const file of [".env.local",".env",".env.aura-services"]) if (existsSync(file)) loadEnvFile(file);
 const secrets = Object.entries(process.env)
   .filter(
     ([k, v]) =>
@@ -10,6 +10,11 @@ const secrets = Object.entries(process.env)
           "DATABASE_URL",
           "CLOUDFLARE_API_TOKEN",
           "YOUTUBE_API_KEY",
+          "R2_ACCESS_KEY_ID",
+          "R2_SECRET_ACCESS_KEY",
+          "VAPID_PRIVATE_KEY",
+          "FILE_SIGNING_KEY",
+          "CALL_SIGNING_KEY",
           "SUPABASE_SERVICE_ROLE_KEY",
           "SUPABASE_SECRET_KEY",
         ].includes(k)),

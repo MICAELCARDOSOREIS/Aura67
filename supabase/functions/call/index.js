@@ -13,7 +13,8 @@ export async function handle(request, env, send = fetch) {
   if (!authorization?.startsWith("Bearer ")) return reply(401);
   try {
     const { room } = await request.json();
-    if (typeof room !== "string" || !/^[\da-f-]{36}$/i.test(room))
+    const original = ["geral","música","jogos"].includes(room);
+    if (!original && (typeof room !== "string" || !/^[\da-f-]{36}$/i.test(room)))
       return reply(400);
     const auth = { authorization, apikey: env("SUPABASE_ANON_KEY") };
     const get = (path) =>
@@ -25,11 +26,21 @@ export async function handle(request, env, send = fetch) {
     if (!user.ok) return reply(401);
     const { id } = await user.json();
     if (!id) return reply(401);
-    const access = await get(
-      "/rest/v1/channels?select=id&id=eq." + encodeURIComponent(room),
-    );
-    if (!access.ok || !(await access.json()).some((row) => row.id === room))
+    const access = await get(original
+      ? "/rest/v1/members?select=user_id&user_id=eq."+encodeURIComponent(id)
+      : "/rest/v1/channels?select=id&id=eq." + encodeURIComponent(room));
+    if (!access.ok || !(await access.json()).some((row) => original ? row.user_id===id : row.id===room))
       return reply(403);
+    const gateway=env("CALL_GATEWAY"), secretKey=env("CALL_SIGNING_KEY");
+    if(gateway && secretKey && !env("CF_APP_ID")) {
+      const enc=new TextEncoder();
+      const data=btoa(JSON.stringify({room:encodeURIComponent(room),uid:id,expires:Date.now()+60000}))
+        .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+      const key=await crypto.subtle.importKey("raw",enc.encode(secretKey),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+      const signature=await crypto.subtle.sign("HMAC",key,enc.encode(data));
+      const sig=Array.from(new Uint8Array(signature),b=>b.toString(16).padStart(2,"0")).join("");
+      return reply(200,{gateway,token:data+"."+sig});
+    }
     const mapping = JSON.parse(env("CALL_ROOMS") || "{}");
     const meeting = mapping[room];
     if (
