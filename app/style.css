@@ -2246,3 +2246,48 @@ input::placeholder {
   grid-template-rows: minmax(0,1fr);
   grid-template-columns: 1fr;
 }
+
+.server-action {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.server-action + .server-action { margin-top: 12px; }
+.community-sections .server-action h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.server-action h3 svg { color: #b8beff; }
+.server-action + .server-action h3 svg { color: #77d8ba; }
+.server-action .community-form label,
+.invite-tools p { color: var(--muted); font-size: 14px; }
+.invite-tools {
+  margin: 16px 0;
+  background: linear-gradient(115deg, #2e304b, var(--surface));
+}
+.invite-tools input {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  background: var(--canvas);
+  border: 1px solid #828592;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: var(--ink);
+}
+.invite-tools > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.invite-tools [role="status"] { margin-top: 8px; color: #a4e5cd; }
+@media (max-width: 480px) {
+  .server-action { padding: 12px; }
+  .invite-tools button { flex: 1 1 auto; }
+}

@@ -13,6 +13,7 @@ import { enablePush, disablePush, pushSupportState } from "../infra/push";
 import { useRoom } from "./useChat";
 export function useCommunity(user: string) {
   const cache = useQueryClient();
+  const [invite, setInvite] = useState<{ space: string; code: string }>();
   const [selected, pick] = useState("");
   const [notice, tell] = useState("");
   const { room, select } = useRoom();
@@ -64,11 +65,15 @@ export function useCommunity(user: string) {
       target?: string;
     }) => community.run(user, validate(op, value, target)),
     onMutate: () => tell(""),
-    onError: () =>
-      tell(
-        "Não foi possível concluir. Confira os dados, permissões e conexão.",
-      ),
-    onSuccess: async (id, { op }) => {
+    onError: (_, { op }) =>
+      tell(op === "join"
+        ? "Confira o convite e a conexão. O convite pode ter expirado ou já ter sido usado."
+        : "Não foi possível concluir. Confira os dados, permissões e conexão."),
+    onSuccess: async (id, { op, target }) => {
+      if (op === "invite" && id && target) {
+        setInvite({ space: target, code: id });
+        return;
+      }
       await query.refetch();
       if (id && ["create", "join"].includes(op)) pick(id);
       if (id && op === "channel") select(id);
@@ -77,8 +82,9 @@ export function useCommunity(user: string) {
         select(id);
       }
       tell(
-        op === "invite"
-          ? "Convite de uso único, válido por 24 h — " + id
+        op === "join"
+          ? "Você entrou no servidor."
+          : op === "create" ? "Servidor criado."
           : op === "request"
             ? "Pedido enviado."
             : "Alteração salva.",
@@ -136,6 +142,7 @@ export function useCommunity(user: string) {
   });
   const pushState = pushSupportState();
   return {
+    invite: invite?.space === space?.id ? invite?.code : undefined,
     pushState,
     task: task.mutate,
     pushAvailable: !["unsupported", "unconfigured"].includes(pushState),
@@ -161,6 +168,8 @@ export function useCommunity(user: string) {
     select,
     pick,
     busy: task.isPending || mutation.isPending || roleMutation.isPending,
+    join: (input: string, onSuccess: () => void) =>
+      mutation.mutate({ op: "join", value: input.split("#convite=").at(-1)! }, { onSuccess }),
     run: (op: Action, value = "", target?: string) =>
       mutation.mutate({ op, value, target }),
   };

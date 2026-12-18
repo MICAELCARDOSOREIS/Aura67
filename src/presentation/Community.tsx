@@ -1,6 +1,7 @@
-import { useState, useRef, type RefObject, type ReactNode } from "react";
+import { useEffect, useState, useRef, type RefObject, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
+  Share2, Link2, CirclePlus,
   ChevronDown,
   Copy,
   Server,
@@ -51,6 +52,20 @@ export function Community({
   const [copyNotice, setCopyNotice] = useState("");
   const { data } = vm.query;
   const online = user !== "local";
+  const [joinValue, setJoinValue] = useState("");
+  useEffect(() => {
+    if (!online || !data) return;
+    function readLink() {
+      if (!location.hash.startsWith("#convite=")) return;
+      setJoinValue(location.hash.slice(9));
+      history.replaceState(history.state, "", location.pathname + location.search);
+      if (!modal.current?.open) modal.current?.showModal();
+      modal.current?.querySelector<HTMLInputElement>("#community-join")?.focus();
+    }
+    readLink();
+    window.addEventListener("hashchange", readLink);
+    return () => window.removeEventListener("hashchange", readLink);
+  }, [online, data]);
   function field(op: Action, label: string, target?: string) {
     const id = "community-" + op;
     return (
@@ -58,28 +73,31 @@ export function Community({
         className="community-form"
         onSubmit={(e) => {
           e.preventDefault();
-          vm.run(
-            op,
-            String(new FormData(e.currentTarget).get("value")),
-            target,
-          );
+          const value = String(new FormData(e.currentTarget).get("value")).trim();
+          if (op === "join") {
+            vm.join(value, () => {
+              setJoinValue("");
+              modal.current?.close();
+            });
+          } else vm.run(op, value, target);
         }}
       >
         <label htmlFor={id}>{label}</label>
         <input
           id={id}
           name="value"
+          {...(op === "join" ? { value: joinValue, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setJoinValue(e.target.value) } : {})}
           required
           placeholder={
             op === "join"
-              ? "Cole o código do convite"
+              ? "Cole o link ou código"
               : op === "request"
                 ? "Cole o ID do seu amigo"
                 : label
           }
           autoComplete="off"
           maxLength={
-            op === "create" ? 48 : ["join", "request"].includes(op) ? 36 : 32
+            op === "create" ? 48 : op === "join" ? 512 : op === "request" ? 36 : 32
           }
         />
         <Button disabled={vm.busy}>
@@ -282,11 +300,14 @@ export function Community({
             icon: Server,
             content: (
               <>
-                <h3>
-                  {online ? "Entrar ou criar um servidor" : "Criar servidor"}
-                </h3>
-                {online && field("join", "Código de convite")}
-                {field("create", "Nome do servidor")}
+                {online && <section className="server-action">
+                  <h3><Link2 size={19} />Entrar com convite</h3>
+                  {field("join", "Link ou código de convite")}
+                </section>}
+                <section className="server-action">
+                  <h3><CirclePlus size={19} />Criar servidor</h3>
+                  {field("create", "Nome do servidor")}
+                </section>
                 {vm.space &&
                   vm.myRole &&
                   (vm.canCreateChannel || vm.canManageRoles) && (
@@ -296,13 +317,8 @@ export function Community({
                       {vm.canCreateChannel &&
                         field("channel", "Nome do canal", vm.space.id)}
                       {online && vm.canCreateInvite && (
-                        <Button
-                          disabled={vm.busy}
-                          variant="ghost"
-                          onClick={() => vm.run("invite", "", vm.space!.id)}
-                        >
-                          Gerar convite
-                        </Button>
+                        <Invite key={vm.invite ?? "new"} code={vm.invite} name={vm.space.name}
+                          busy={vm.busy} generate={() => vm.run("invite", "", vm.space!.id)} />
                       )}
                       {online && vm.canManageRoles && vm.members.length > 0 && (
                         <div className="roster-list">
@@ -491,4 +507,43 @@ export function Community({
       )}
     </div>
   );
+}
+
+function Invite({ code, name, busy, generate }: {
+  code?: string; name: string; busy: boolean; generate: () => void;
+}) {
+  const [status, setStatus] = useState("");
+  const web = ["http:", "https:"].includes(location.protocol) && !("__TAURI_INTERNALS__" in window) && location.hostname !== "tauri.localhost";
+  const value = web ? location.origin + "/#convite=" + code : code ?? "";
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus(web ? "Link copiado." : "Código copiado.");
+    } catch {
+      setStatus("Selecione o convite acima e copie manualmente.");
+    }
+  }
+  async function share() {
+    try {
+      await navigator.share({ title: name, text: "Entre no servidor " + name + " no aura67" +
+        (web ? "" : " com o código " + code), ...(web ? { url: value } : {}) });
+    } catch (error) {
+      if ((error as Error).name !== "AbortError") await copy();
+    }
+  }
+  return <section className="server-action invite-tools">
+    <h3><Users size={19} />Convidar pessoas</h3>
+    <p>Cada convite vale por 24 horas e só pode ser usado uma vez.</p>
+    {code && <input readOnly aria-label="Convite gerado" value={value}
+      onFocus={e => e.currentTarget.select()} />}
+    <div>
+      {code && <Button onClick={copy}><Copy size={16} />{web ? "Copiar link" : "Copiar código"}</Button>}
+      {code && typeof navigator.share === "function" &&
+        <Button variant="ghost" onClick={share}><Share2 size={16} />Compartilhar</Button>}
+      <Button disabled={busy} variant={code ? "ghost" : "default"} onClick={generate}>
+        {code ? "Novo convite" : "Gerar convite"}
+      </Button>
+    </div>
+    {status && <p role="status">{status}</p>}
+  </section>;
 }
