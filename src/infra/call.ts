@@ -1,4 +1,5 @@
 import type { ShareMode } from "../domain/call";
+import type { CallRole } from "../domain/live";
 import {
   directCall,
   constrainStreamTrack,
@@ -14,6 +15,7 @@ export type CallSession = {
   ui: HTMLElement;
   toggle: (device: Device, enabled: boolean) => Promise<void>;
   direct: boolean;
+  role: CallRole;
   setStreamSettings: (settings: StreamSettings) => Promise<void>;
   startScreenShare: (mode: ShareMode) => Promise<void>;
   stopScreenShare: () => Promise<void>;
@@ -34,15 +36,16 @@ export async function join(
   signal: AbortSignal,
   update: (state: MediaState) => void,
  nickname?:string,
+ role: CallRole = "participant",
 ): Promise<CallSession> {
   if (!client) throw Error();
   const { data, error } = await client.functions.invoke("call", {
-    body: { room },
+    body: { room, role },
     signal,
   });
   if (error || !data?.token) throw Error();
   signal.throwIfAborted();
-  if (data.gateway) return directCall(data.gateway, data.token, signal, update,nickname);
+  if (data.gateway) return directCall(data.gateway, data.token, signal, update, nickname, role);
   const sdk = await (ready ??= load().catch((e) => {
     ready = undefined;
     throw e;
@@ -76,6 +79,7 @@ export async function join(
       video: videoEnabled,
       screen: screenShareEnabled,
       peers: peers.length,
+      role,
       videoPeers: peers.filter((participant) => participant.videoEnabled || participant.screenShareEnabled).length,
       participants: peers.map((participant) => ({
         id: participant.id,
@@ -166,7 +170,10 @@ export async function join(
   return {
     ui,
     direct: false,
+    role,
     toggle: async (device, enabled) => {
+      if (role === "audience" && enabled)
+        throw Error("Na audiência você só assiste: câmera e microfone ficam desligados.");
       if (device === "audio") {
         if (enabled) await meeting.self.enableAudio();
         else meeting.self.disableAudio();
@@ -177,6 +184,8 @@ export async function join(
       }
     },
     startScreenShare: async (mode) => {
+      if (role === "audience")
+        throw Error("Na audiência você só assiste: compartilhamento fica desligado.");
       signal.throwIfAborted();
       if (
         !meeting.self?.enableScreenShare ||

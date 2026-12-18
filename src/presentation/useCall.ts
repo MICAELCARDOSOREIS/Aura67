@@ -6,6 +6,7 @@ import {
   type StreamSettings,
 } from "../infra/directCall";
 import { recordEvent } from "../infra/telemetry";
+import type { CallRole } from "../domain/live";
 import {
   confirmConsent,
   initialConsent,
@@ -28,6 +29,7 @@ export function useCall(room: string, nickname: string) {
   const [attempt, setAttempt] = useState(0);
   const [notice, tell] = useState("");
   const [consent, setConsent] = useState<ScreenShareConsent>(initialConsent);
+  const [role, setRole] = useState<CallRole>("participant");
 
   useEffect(() => {
     if (!active) return;
@@ -50,6 +52,7 @@ export function useCall(room: string, nickname: string) {
         } else if (state.error) tell(state.error);
       },
       nickname,
+      role,
     )
       .then((callSession) => {
         if (!controller.signal.aborted) {
@@ -60,10 +63,14 @@ export function useCall(room: string, nickname: string) {
           tell("");
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (!controller.signal.aborted) {
           setConnectError(true);
-          tell("Chamada indisponível. Verifique se o canal está configurado.");
+          tell(
+            error instanceof Error && error.message
+              ? error.message
+              : "Chamada indisponível. Verifique se o canal está configurado.",
+          );
         }
       });
     return () => {
@@ -72,7 +79,7 @@ export function useCall(room: string, nickname: string) {
       setConsent(revokeConsent());
       controller.abort();
     };
-  }, [active, room, choice, attempt, nickname]);
+  }, [active, room, choice, attempt, nickname, role]);
 
   async function confirmScreenShare() {
     const current = session.current;
@@ -122,8 +129,25 @@ export function useCall(room: string, nickname: string) {
     choice,
     choose,
     game: mode === "game",
+    role,
+    audience: role === "audience",
+    viewers: media.audience ?? 0,
     enter: () => {
       if (choice !== "video") setMode(choice);
+      setRole(choice === "video" ? "participant" : "host");
+      setActive(true);
+    },
+    // Live sem custo: anfitrião entra publicando a tela/jogo pela chamada;
+    // audiência entra somente-recepção, sem ocupar vaga de participante.
+    goLive: (next: ShareMode = "game") => {
+      setMode(next);
+      choose(next);
+      setRole("host");
+      setActive(true);
+    },
+    watchLive: () => {
+      choose("video");
+      setRole("audience");
       setActive(true);
     },
     retry: () => setAttempt((current) => current + 1),

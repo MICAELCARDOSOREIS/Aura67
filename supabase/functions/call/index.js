@@ -12,7 +12,10 @@ export async function handle(request, env, send = fetch) {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return reply(401);
   try {
-    const { room } = await request.json();
+    const { room, role: requestedRole } = await request.json();
+    // Papel da live: audiência assiste somente-recepção e não ocupa vaga
+    // de quem publica. Qualquer valor fora da lista vira participante.
+    const role = ["host","audience"].includes(requestedRole) ? requestedRole : "participant";
     const original = ["geral","música","jogos"].includes(room);
     if (!original && (typeof room !== "string" || !/^[\da-f-]{36}$/i.test(room)))
       return reply(400);
@@ -32,16 +35,18 @@ export async function handle(request, env, send = fetch) {
     if (!access.ok || !(await access.json()).some((row) => original ? row.user_id===id : row.id===room))
       return reply(403);
     const gateway=env("CALL_GATEWAY"), secretKey=env("CALL_SIGNING_KEY");
-    // O modo direto suporta apenas quatro participantes e um fluxo de vídeo.
-    // Chamadas avançadas usam RealtimeKit com TURN e grade de participantes.
+    // Preferência: RealtimeKit (SFU) sempre que configurado — ele redistribui
+    // o fluxo e a audiência da live escala muito além da malha direta.
+    // O modo direto (mesh) só entra com CALL_DIRECT_ONLY=true ou sem CF_APP_ID:
+    // até 4 publicadores + audiência somente-recepção (teto no Worker).
     if(gateway && secretKey && !env("CF_APP_ID") && env("CALL_DIRECT_ONLY") === "true") {
       const enc=new TextEncoder();
-      const data=btoa(JSON.stringify({room:encodeURIComponent(room),uid:id,expires:Date.now()+60000}))
+      const data=btoa(JSON.stringify({room:encodeURIComponent(room),uid:id,role,expires:Date.now()+60000}))
         .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
       const key=await crypto.subtle.importKey("raw",enc.encode(secretKey),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
       const signature=await crypto.subtle.sign("HMAC",key,enc.encode(data));
       const sig=Array.from(new Uint8Array(signature),b=>b.toString(16).padStart(2,"0")).join("");
-      return reply(200,{gateway,token:data+"."+sig});
+      return reply(200,{gateway,token:data+"."+sig, role});
     }
     const mapping = JSON.parse(env("CALL_ROOMS") || "{}");
     const meeting = mapping[room];
@@ -53,7 +58,7 @@ export async function handle(request, env, send = fetch) {
     const account = env("CF_ACCOUNT_ID"),
       app = env("CF_APP_ID"),
       secret = env("CLOUDFLARE_API_TOKEN"),
-      preset = env("CF_GUEST_PRESET");
+      preset = role === "audience" ? (env("CF_AUDIENCE_PRESET") || env("CF_GUEST_PRESET")) : env("CF_GUEST_PRESET");
     if (!account || !app || !secret || !preset) return reply(503);
     const participant = await send(
       "https://api.cloudflare.com/client/v4/accounts/" +
@@ -78,7 +83,7 @@ export async function handle(request, env, send = fetch) {
     );
     if (!participant.ok) return reply(502);
     const { data } = await participant.json();
-    return data?.token ? reply(200, { token: data.token }) : reply(502);
+    return data?.token ? reply(200, { token: data.token, role }) : reply(502);
   } catch {
     return reply(503);
   }

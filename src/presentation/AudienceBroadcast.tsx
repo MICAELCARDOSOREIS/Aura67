@@ -1,83 +1,80 @@
 import { useEffect, useRef, useState } from "react";
-import { Eye, LoaderCircle, Radio, Square, Video } from "lucide-react";
+import { Eye, Radio, Square, Users, Video } from "lucide-react";
 import { Button } from "./button";
+import { formatLiveDuration, MESH_AUDIENCE_LIMIT } from "../domain/live";
 import {
-  closeWebRtcSession,
-  createLiveBroadcast,
   currentLiveUserId,
   findLiveBroadcast,
-  heartbeatLiveBroadcast,
-  LIVE_BROADCAST_STALE_MS,
-  publishLiveBroadcast,
-  stopLiveBroadcast,
-  streamLiveAvailable,
+  heartbeatLivePresence,
+  liveAvailable,
+  startLivePresence,
+  stopLivePresence,
   watchLiveBroadcast,
-  watchLiveBroadcastVideo,
   type LiveBroadcast,
-  type WebRtcSession,
 } from "../infra/streamLive";
 
-type Phase = "idle" | "confirming" | "starting" | "live" | "watching";
-type Intent = "publish" | "watch";
-
+/**
+ * Banner da live do canal. A mídia usa a própria chamada (RealtimeKit
+ * quando configurado, senão WebRTC direto) — sem Cloudflare Stream e sem
+ * custo por espectador. Aqui só cuidamos da presença (quem está ao vivo,
+ * desde quando) e das ações de entrar ao vivo / assistir / encerrar.
+ * Quem assiste entra somente-recepção: não publica áudio nem vídeo e não
+ * ocupa vaga de participante.
+ */
 export function AudienceBroadcast({
   room,
   user,
   title,
+  nickname,
+  active,
+  sharing,
+  audience,
+  viewers,
+  direct,
+  onGoLive,
+  onWatch,
+  onStopLive,
+  onLeaveAudience,
 }: {
   room: string;
   user?: string;
   title: string;
+  nickname: string;
+  active: boolean;
+  sharing: boolean;
+  audience: boolean;
+  viewers: number;
+  direct: boolean;
+  onGoLive: () => void;
+  onWatch: () => void;
+  onStopLive: () => void;
+  onLeaveAudience: () => void;
 }) {
   const [broadcast, setBroadcast] = useState<LiveBroadcast | null>(null);
   const [authenticatedUser, setAuthenticatedUser] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [intent, setIntent] = useState<Intent>("publish");
   const [notice, setNotice] = useState("");
-  const video = useRef<HTMLVideoElement>(null);
-  const publisher = useRef<{
-    uid: string;
-    media: MediaStream;
-    session: WebRtcSession;
-  } | null>(null);
-  const viewer = useRef<WebRtcSession | null>(null);
-  const capture = useRef<MediaStream | null>(null);
-  const pendingUid = useRef<string | null>(null);
-  const heartbeat = useRef<number | undefined>(undefined);
-  const job = useRef(0);
-  const ending = useRef(false);
-  const mounted = useRef(true);
-  const currentBroadcast = useRef(broadcast);
-  currentBroadcast.current = broadcast;
+  const [now, setNow] = useState(() => Date.now());
   const actor = user && user !== "local" ? user : authenticatedUser;
+  const mine = Boolean(broadcast && actor && broadcast.host === actor);
 
   useEffect(() => {
-    let active = true;
+    let alive = true;
     void currentLiveUserId().then((id) => {
-      if (active) setAuthenticatedUser(id);
+      if (alive) setAuthenticatedUser(id);
     });
     return () => {
-      active = false;
+      alive = false;
     };
   }, []);
 
   useEffect(() => {
-    mounted.current = true;
     let observing = true;
     const refresh = async () => {
       try {
-        const active = await findLiveBroadcast(room);
-        if (!observing) return;
-        const age = active
-          ? Date.now() - Date.parse(active.heartbeat_at)
-          : Infinity;
-        setBroadcast(
-          active && Number.isFinite(age) && age < LIVE_BROADCAST_STALE_MS
-            ? active
-            : null,
-        );
+        const current = await findLiveBroadcast(room);
+        if (observing) setBroadcast(current);
       } catch {
-        if (observing) setNotice("Não foi possível verificar a transmissão.");
+        if (observing) setNotice("Não foi possível verificar a live agora.");
       }
     };
     const unwatch = watchLiveBroadcast(room, () => void refresh());
@@ -85,321 +82,139 @@ export function AudienceBroadcast({
     void refresh();
     return () => {
       observing = false;
-      mounted.current = false;
       window.clearInterval(timer);
       unwatch();
-      job.current += 1;
-      if (heartbeat.current !== undefined)
-        window.clearInterval(heartbeat.current);
-      const active = publisher.current;
-      const activeViewer = viewer.current;
-      const hasPendingInput = pendingUid.current !== null;
-      publisher.current = null;
-      viewer.current = null;
-      capture.current?.getTracks().forEach((track) => track.stop());
-      capture.current = null;
-      if (video.current) video.current.srcObject = null;
-      if (active) {
-        void closeWebRtcSession(active.session);
-        void stopLiveBroadcast(room).catch(() => {});
-      } else if (hasPendingInput) {
-        void stopLiveBroadcast(room).catch(() => {});
-      }
-      if (activeViewer) void closeWebRtcSession(activeViewer);
     };
   }, [room]);
 
-  async function refresh() {
-    try {
-      const active = await findLiveBroadcast(room);
-      if (!mounted.current) return;
-      const age = active
-        ? Date.now() - Date.parse(active.heartbeat_at)
-        : Infinity;
-      setBroadcast(
-        active && Number.isFinite(age) && age < LIVE_BROADCAST_STALE_MS
-          ? active
-          : null,
-      );
-    } catch {
-      // A consulta periódica seguinte reconcilia a presença.
+  // Anfitrião compartilhando = presença anunciada com heartbeat. Parar de
+  // compartilhar (ou sair) encerra o anúncio junto.
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!sharing) {
+      if (announced.current) {
+        announced.current = false;
+        void stopLivePresence(room).catch(() => {});
+      }
+      return;
     }
-  }
+    let alive = true;
+    announced.current = true;
+    void startLivePresence(room, nickname)
+      .then((row) => {
+        if (alive) {
+          setBroadcast(row);
+          setNotice("");
+        }
+      })
+      .catch((error) => {
+        if (alive)
+          setNotice(
+            error instanceof Error
+              ? error.message
+              : "Não foi possível anunciar a live.",
+          );
+      });
+    const timer = window.setInterval(() => {
+      void heartbeatLivePresence(room).catch(() =>
+        setNotice("Conexão com o anúncio da live perdida. A transmissão continua na chamada."),
+      );
+    }, 15000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [sharing, room, nickname]);
 
   useEffect(() => {
-    if (phase === "watching" && !broadcast) void stopWatching();
-  }, [phase, broadcast?.input_uid]);
+    if (!broadcast) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [broadcast?.started_at]);
 
-  async function stopBroadcast() {
-    if (ending.current) return;
-    ending.current = true;
-    try {
-      job.current += 1;
-      if (heartbeat.current !== undefined) {
-        window.clearInterval(heartbeat.current);
-        heartbeat.current = undefined;
-      }
-      const active = publisher.current;
-      const uid = active?.uid ?? pendingUid.current;
-      const shouldStopRemote =
-        uid !== null || currentBroadcast.current?.host === actor;
-      publisher.current = null;
-      pendingUid.current = null;
-      capture.current?.getTracks().forEach((track) => track.stop());
-      capture.current = null;
-      if (video.current) video.current.srcObject = null;
-      if (active) await closeWebRtcSession(active.session);
-      if (shouldStopRemote) {
-        try {
-          await stopLiveBroadcast(room);
-        } catch {
-          if (mounted.current)
-            setNotice("Transmissão local encerrada; a limpeza do serviço será repetida ao iniciar outra.");
-        }
-      }
-      if (mounted.current) {
-        setPhase("idle");
-        setBroadcast(null);
-        void refresh();
-      }
-    } finally {
-      ending.current = false;
-    }
-  }
-
-  async function startBroadcast() {
-    const thisJob = ++job.current;
-    let media: MediaStream | null = null;
-    let uid: string | null = null;
-    setPhase("starting");
-    setIntent("publish");
-    setNotice("");
-    try {
-      if (!navigator.mediaDevices?.getDisplayMedia)
-        throw new Error("Este navegador não permite compartilhar a tela.");
-      media = await navigator.mediaDevices.getDisplayMedia({
-        audio: true,
-        video: { frameRate: { ideal: 30, max: 60 } },
-      });
-      capture.current = media;
-      if (thisJob !== job.current) {
-        media.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      if (video.current) {
-        video.current.muted = true;
-        video.current.srcObject = media;
-        await video.current.play().catch(() => {});
-      }
-      const credentials = await createLiveBroadcast(room);
-      uid = credentials.uid;
-      pendingUid.current = uid;
-      if (thisJob !== job.current) {
-        media.getTracks().forEach((track) => track.stop());
-        await stopLiveBroadcast(room).catch(() => {});
-        return;
-      }
-      const session = await publishLiveBroadcast(credentials.publishUrl, media);
-      if (thisJob !== job.current) {
-        media.getTracks().forEach((track) => track.stop());
-        await closeWebRtcSession(session);
-        await stopLiveBroadcast(room).catch(() => {});
-        return;
-      }
-      publisher.current = { uid, media, session };
-      pendingUid.current = null;
-      setPhase("live");
-      media.getTracks().forEach((track) => {
-        track.addEventListener("ended", () => void stopBroadcast(), {
-          once: true,
-        });
-      });
-      heartbeat.current = window.setInterval(() => {
-        void heartbeatLiveBroadcast(room)
-          .then(() => void refresh())
-          .catch(() => {
-            setNotice("Conexão com o serviço perdida. Encerrando a transmissão.");
-            void stopBroadcast();
-          });
-      }, 15000);
-      void refresh();
-    } catch {
-      media?.getTracks().forEach((track) => track.stop());
-      capture.current = null;
-      if (uid) await stopLiveBroadcast(room).catch(() => {});
-      if (thisJob === job.current && mounted.current) {
-        setPhase("idle");
-        setNotice("Não foi possível iniciar. Confira a conexão e as permissões de tela.");
-      }
-    }
-  }
-
-  async function startWatching() {
-    const active = currentBroadcast.current;
-    const element = video.current;
-    if (!active || !element) return;
-    const thisJob = ++job.current;
-    setIntent("watch");
-    setPhase("starting");
-    setNotice("");
-    element.muted = false;
-    try {
-      const session = await watchLiveBroadcastVideo(active.playback_url, element);
-      if (thisJob !== job.current) {
-        await closeWebRtcSession(session);
-        return;
-      }
-      viewer.current = session;
-      setPhase("watching");
-    } catch {
-      if (thisJob === job.current) {
-        setPhase("idle");
-        setNotice("Não foi possível abrir agora. Aguarde alguns segundos e tente novamente.");
-        element.srcObject = null;
-      }
-    }
-  }
-
-  async function stopWatching() {
-    job.current += 1;
-    const active = viewer.current;
-    viewer.current = null;
-    if (video.current) video.current.srcObject = null;
-    if (active) await closeWebRtcSession(active);
-    if (mounted.current) setPhase("idle");
-  }
-
-  if (!streamLiveAvailable || !actor) return null;
-  const showVideo = phase !== "idle" && phase !== "confirming";
-  const isOwnBroadcast = broadcast?.host === actor;
+  if (!liveAvailable || !actor) return null;
+  const hostName = mine ? "Você" : (broadcast?.host_name ?? "Alguém do canal");
+  const duration = broadcast ? formatLiveDuration(broadcast.started_at, now) : "";
 
   return (
     <section
       className="mb-3 rounded-xl border border-line bg-surface-raised p-3"
-      aria-label="Transmissão para o canal"
+      aria-label="Live do canal"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Radio className="flex-none text-[#c5caff]" size={18} aria-hidden="true" />
+          <Radio
+            className={broadcast ? "flex-none text-[#ff6b6b]" : "flex-none text-[#c5caff]"}
+            size={18}
+            aria-hidden="true"
+          />
           <div className="min-w-0">
-            <h3 className="m-0 text-sm font-semibold">Transmissão para o canal</h3>
-            <p className="m-0 text-xs text-muted">
-              {phase === "live"
-                ? "Sua tela está ao vivo para quem tem acesso a " + title + "."
-                : broadcast
-                  ? "Uma transmissão está ao vivo. Assista sem entrar na chamada."
-                  : "Permite que mais pessoas assistam sem ocupar vagas da chamada."}
+            <h3 className="m-0 flex flex-wrap items-center gap-2 text-sm font-semibold">
+              {broadcast ? (
+                <>
+                  <span className="rounded bg-[#b02a30] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                    Ao vivo
+                  </span>
+                  {hostName} em {title}
+                  {duration && (
+                    <span className="font-normal text-muted" aria-label={`há ${duration}`}>
+                      · {duration}
+                    </span>
+                  )}
+                </>
+              ) : (
+                "Live do canal"
+              )}
+            </h3>
+            <p className="m-0 text-xs text-muted" role="status">
+              {sharing
+                ? viewers > 0
+                  ? `${viewers} ${viewers === 1 ? "pessoa assistindo" : "pessoas assistindo"} agora.`
+                  : "Você está ao vivo. Quem entrar assiste sem ocupar vaga da chamada."
+                : audience
+                  ? "Você está assistindo. Seu microfone e sua câmera ficam desligados."
+                  : broadcast
+                    ? "Assista sem publicar áudio ou vídeo e sem ocupar vaga de participante."
+                    : direct
+                      ? `Transmita pela chamada do canal, sem custo. Audiência de até ${MESH_AUDIENCE_LIMIT} espectadores no modo direto.`
+                      : "Transmita pela chamada do canal, sem custo por espectador."}
             </p>
           </div>
         </div>
-        {phase === "idle" && !broadcast && (
-          <Button
-            type="button"
-            className="min-h-10"
-            onClick={() => {
-              setNotice("");
-              setPhase("confirming");
-            }}
-          >
-            <Video size={17} aria-hidden="true" />
-            Transmitir para o canal
-          </Button>
-        )}
-        {phase === "idle" && broadcast && (
-          <Button
-            type="button"
-            className="min-h-10"
-            onClick={() => void startWatching()}
-          >
-            <Eye size={17} aria-hidden="true" />
-            Assistir ao vivo
-          </Button>
-        )}
-        {phase === "idle" && broadcast && isOwnBroadcast && (
-          <Button
-            type="button"
-            className="stop-live min-h-10"
-            onClick={() => void stopBroadcast()}
-          >
-            <Square size={15} aria-hidden="true" />
-            Encerrar transmissão
-          </Button>
-        )}
-        {phase === "live" && (
-          <Button
-            type="button"
-            className="stop-live min-h-10"
-            onClick={() => void stopBroadcast()}
-          >
-            <Square size={15} aria-hidden="true" />
-            Encerrar transmissão
-          </Button>
-        )}
-        {phase === "watching" && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-10"
-            onClick={() => void stopWatching()}
-          >
-            Parar de assistir
-          </Button>
-        )}
-        {phase === "starting" && (
-          <span className="inline-flex items-center gap-2 text-sm text-muted" role="status">
-            <LoaderCircle className="animate-spin motion-reduce:animate-none" size={17} />
-            {intent === "publish" ? "Iniciando…" : "Conectando…"}
-          </span>
-        )}
-      </div>
-
-      {phase === "confirming" && (
-        <div
-          className="mt-3 rounded-lg border border-accent p-3"
-          role="alertdialog"
-          aria-labelledby="audience-broadcast-consent"
-        >
-          <h4 id="audience-broadcast-consent" className="m-0 text-sm font-semibold">
-            Confirmar transmissão
-          </h4>
-          <p className="my-2 text-sm text-muted">
-            A janela ou tela escolhida ficará visível para quem tem acesso a este canal.
-            O áudio do sistema só será enviado se você permitir no seletor do navegador.
-            A transmissão não será gravada pelo Aura67.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => void startBroadcast()}>
-              Escolher tela e transmitir
+        <div className="flex flex-wrap items-center gap-2">
+          {sharing && viewers > 0 && (
+            <span className="inline-flex items-center gap-1 text-sm text-muted" aria-label={`${viewers} assistindo`}>
+              <Users size={16} aria-hidden="true" /> {viewers}
+            </span>
+          )}
+          {!active && !broadcast && (
+            <Button type="button" className="min-h-10" onClick={onGoLive}>
+              <Video size={17} aria-hidden="true" />
+              Entrar ao vivo
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setPhase("idle")}
-            >
-              Cancelar
+          )}
+          {!active && broadcast && !mine && (
+            <Button type="button" className="min-h-10" onClick={onWatch}>
+              <Eye size={17} aria-hidden="true" />
+              Assistir ao vivo
             </Button>
-          </div>
+          )}
+          {sharing && (
+            <Button type="button" className="stop-live min-h-10" onClick={onStopLive}>
+              <Square size={15} aria-hidden="true" />
+              Encerrar live
+            </Button>
+          )}
+          {audience && active && (
+            <Button type="button" variant="ghost" className="min-h-10" onClick={onLeaveAudience}>
+              Sair da audiência
+            </Button>
+          )}
         </div>
-      )}
-
-      {showVideo && (
-        <video
-          ref={video}
-          className="mt-3 aspect-video max-h-[55dvh] w-full rounded-lg bg-black object-contain"
-          autoPlay
-          controls={phase === "watching"}
-          muted={phase !== "watching"}
-          playsInline
-          aria-label={
-            phase === "watching"
-              ? "Transmissão ao vivo do canal"
-              : "Prévia da tela transmitida"
-          }
-        />
-      )}
-      {broadcast && phase === "idle" && isOwnBroadcast && (
-        <p className="mt-2 text-xs text-muted">
-          Esta transmissão foi iniciada em outra janela. Pare-a pela janela que está publicando.
+      </div>
+      {broadcast && mine && !sharing && (
+        <p className="mb-0 mt-2 text-xs text-muted">
+          Esta live foi anunciada em outra janela. Encerre pela janela que está transmitindo.
         </p>
       )}
       {notice && (
