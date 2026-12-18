@@ -24,6 +24,33 @@ const request = (body: object) =>
     body: JSON.stringify(body),
   });
 
+it("responde ao preflight CORS sem autenticação nem chamadas externas", async () => {
+  const send = vi.fn();
+  const preflight = new Request(
+    "https://supabase.example/functions/v1/stream-live",
+    {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://aura67-alpha.vercel.app",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers":
+          "authorization, apikey, x-client-info, content-type",
+      },
+    },
+  );
+
+  const response = await handle(preflight, env, send);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  expect(response.headers.get("Access-Control-Allow-Methods")).toContain(
+    "POST",
+  );
+  expect(response.headers.get("Access-Control-Allow-Headers")).toContain(
+    "authorization",
+  );
+  expect(send).not.toHaveBeenCalled();
+});
+
 it("só devolve a credencial WHIP ao publicador e persiste o endereço WHEP", async () => {
   const send = vi
     .fn()

@@ -418,6 +418,11 @@ enabled = true
 entrypoint = "./functions/call/index.js"
 verify_jwt = false
 
+# The handler validates user JWTs itself; OPTIONS must reach its CORS response.
+[functions.stream-live]
+entrypoint = "./functions/stream-live/index.js"
+verify_jwt = false
+
 [functions.upload]
 entrypoint = "./functions/upload/index.js"
 verify_jwt = false
