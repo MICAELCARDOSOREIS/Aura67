@@ -573,9 +573,6 @@ function Home() {
     switchMode,
     loginPending,
     logout,
-    address,
-    verify,
-    reset,
   } = useAccount();
   const [online, setOnline] = useState(true);
   useEffect(() => installGlobalMonitoring(), []);
@@ -624,75 +621,34 @@ function Home() {
           </div>
         ) : !user ? (
           <div className="welcome auth-panel">
-            <h1>{address ? "Confira seu e-mail" : mode === "signup" ? "Crie sua conta" : "Boas-vindas ao aura67!"}</h1>
+            <h1>{mode === "signup" ? "Crie sua conta" : "Boas-vindas ao aura67!"}</h1>
             <p className="auth-description">
-              {address
-                ? "Digite o código para entrar na sua conta."
-                : mode === "code" ? "Receba um código no e-mail da sua conta."
-                : "Sua conta ficará conectada neste navegador. Em um dispositivo compartilhado, saia ao terminar."}
+              {mode === "signup"
+                ? "Escolha um nome de usuário único e uma senha."
+                : "Entre para continuar suas conversas."}
             </p>
-            {address ? (
-              <form
-                className="auth-form"
-                key="otp"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void verify(String(new FormData(e.currentTarget).get("otp")));
-                }}
-              >
-                <label htmlFor="otp">Código enviado para {address}</label>
-                <input
-                  id="otp"
-                  name="otp"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="Digite o código"
-                  required
-                />
-                <div className="auth-actions">
-                  <Button>Entrar</Button>
-                  <Button type="button" variant="ghost" onClick={reset}>
-                    Usar outro e-mail
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <form
-                className="auth-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void login(new FormData(e.currentTarget));
-                }}
-              >
-                {mode === "signup" && <>
-                  <label htmlFor="nickname">Seu nome</label>
-                  <input id="nickname" name="nickname" autoComplete="nickname" maxLength={32} required placeholder="Como quer ser chamado?" />
-                </>}
-                <label htmlFor="email">Seu e-mail</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nome@exemplo.com"
-                  required
-                />
-                {mode !== "code" && <>
-                  <label htmlFor="password">Senha</label>
-                  <input key={mode} type="password" id="password" name="password" required
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    minLength={mode === "signup" ? 8 : undefined}
-                    placeholder={mode === "signup" ? "Pelo menos 8 caracteres" : "Sua senha"} />
-                </>}
-                <Button disabled={loginPending}>
-                  {loginPending ? "Enviando…" : mode === "signup" ? "Criar conta" : mode === "code" ? "Receber código" : "Entrar"}
-                </Button>
-                <Button disabled={loginPending} type="button" variant="ghost" onClick={() => switchMode(mode === "login" ? "signup" : "login")}>
-                  {mode === "login" ? "Criar conta" : "Entrar com senha"}
-                </Button>
-                {mode === "login" && <Button disabled={loginPending} type="button" variant="ghost" onClick={() => switchMode("code")}>Entrar com código</Button>}
-              </form>
-            )}
+            <form className="auth-form" onSubmit={(event) => {
+              event.preventDefault();
+              void login(new FormData(event.currentTarget));
+            }}>
+              <label htmlFor="username">Nome de usuário</label>
+              <input id="username" name="username" autoComplete="username"
+                autoCapitalize="none" spellCheck={false} required
+                placeholder="Seu nome de usuário" />
+              {mode === "signup" && <small>Use de 3 a 32 letras sem acentos, números ou sublinhados.</small>}
+              <label htmlFor="password">Senha</label>
+              <input key={mode} type="password" id="password" name="password" required
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                minLength={mode === "signup" ? 8 : undefined}
+                placeholder={mode === "signup" ? "Pelo menos 8 caracteres" : "Sua senha"} />
+              <Button disabled={loginPending}>
+                {loginPending ? "Aguarde…" : mode === "signup" ? "Criar conta" : "Entrar"}
+              </Button>
+              <Button disabled={loginPending} type="button" variant="ghost"
+                onClick={() => switchMode(mode === "login" ? "signup" : "login")}>
+                {mode === "login" ? "Criar conta" : "Já tenho uma conta"}
+              </Button>
+            </form>
             <p className="auth-notice" aria-live="polite">
               {notice}
             </p>

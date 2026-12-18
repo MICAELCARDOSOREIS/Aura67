@@ -8,7 +8,7 @@ Com Node 24, use `npm ci --ignore-scripts` e `npm run dev`. Abra http://localhos
 
 ## Configurar a comunidade privada
 
-Em projeto Supabase de teste, siga docs/operacao.md para aplicar as migrações. Insira em public.members(user_id) os UUIDs autorizados a acessar os três canais originais. Configure o modelo de e-mail Magic Link com {{ .Token }} para digitação do código no app. Copie .env.example para .env.local e preencha URL e chave publicável. Para migrações locais, configure também DATABASE_URL. Nunca coloque service_role ou segredos no cliente. Refaça o build após alterações.
+Em projeto Supabase de teste, siga docs/operacao.md para aplicar as migrações. Insira em public.members(user_id) os UUIDs autorizados a acessar os três canais originais. Configure o cadastro por nome e senha conforme docs/operacao.md. Copie .env.example para .env.local e preencha URL e chave publicável. Para migrações locais, configure também DATABASE_URL. Nunca coloque service_role ou segredos no cliente. Refaça o build após alterações.
 
 O adaptador usa Postgres Changes e consulta periódica de 30 segundos. Para homologação, use duas contas autorizadas e uma sem acesso. Verifique envio, queda e retorno de conexão, reenvio, isolamento de canais e saída da conta. PGlite testa a migração com auth.uid() de teste e não valida a infraestrutura Supabase.
 

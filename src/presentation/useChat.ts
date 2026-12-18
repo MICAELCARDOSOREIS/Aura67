@@ -1,3 +1,4 @@
+import { authenticate } from "../infra/account";
 import { uploadAttachment, downloadAttachment } from "../infra/attachments";
 import { drafts } from "../infra/drafts";
 import { recordEvent } from "../infra/telemetry";
@@ -19,7 +20,6 @@ export function useAccount() {
   const [user, set] = useState<string | null | undefined>(
     client ? undefined : "local",
   );
-  const [address, setAddress] = useState("");
   const [notice, tell] = useState("");
   const [loginPending, setLoginPending] = useState(false);
   const loginPendingRef = useRef(false);
@@ -28,7 +28,6 @@ export function useAccount() {
     const sub = client?.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_OUT") {
         setMode("login");
-        setAddress("");
         tell("");
         cache.clear();
         try {
@@ -40,59 +39,33 @@ export function useAccount() {
     });
     return () => sub?.data.subscription.unsubscribe();
   }, [cache]);
-  const [mode, setMode] = useState<"login" | "signup" | "code">("login");
+  const [mode, setMode] = useState<"login" | "signup">("login");
   async function login(form: FormData) {
-    const email = String(form.get("email")).trim();
-    const password = String(form.get("password") ?? "");
-    const nickname = String(form.get("nickname") ?? "").trim();
-    if (mode === "signup" && !nickname) return tell("Informe seu nome.");
     if (loginPendingRef.current) return;
+    const username = String(form.get("username") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const legacy = mode === "login" && username.includes("@");
+    if (!legacy && !/^[a-zA-Z0-9_]{3,32}$/.test(username))
+      return tell("Use de 3 a 32 letras sem acentos, números ou sublinhados.");
     loginPendingRef.current = true;
     setLoginPending(true);
-    tell("Enviando…");
+    tell("");
     try {
-      if (mode !== "code") {
-        const { data, error } = mode === "signup"
-          ? await client!.auth.signUp({ email, password, options: { data: { nickname } } })
-          : await client!.auth.signInWithPassword({ email, password });
-        if (error) return tell(error.status === 429 ? "Muitas tentativas. Aguarde e tente novamente."
-          : mode === "signup" ? "Cadastro indisponível. Confira a senha ou tente entrar com seu e-mail."
-          : "Confira o e-mail e a senha ou entre com um código.");
-        if (!data.session) setAddress(email);
-        tell("");
-        return;
+      const { data, error } = await authenticate(mode, username, password);
+      if (error) {
+        if (error.status === 429) return tell("Muitas tentativas. Aguarde e tente novamente.");
+        if (error.code === "user_already_exists" || error.code === "email_exists")
+          return tell("Nome de usuário indisponível. Escolha outro.");
+        return tell(mode === "signup"
+          ? "Não foi possível criar a conta. Confira o nome e a senha."
+          : "Nome de usuário ou senha incorretos.");
       }
-      const result = await client!.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false },
-      });
-      if (!result.error) setAddress(email);
-      tell(
-        result.error
-          ? result.error.status === 429
-            ? "Limite de envio de códigos atingido. Aguarde antes de tentar novamente."
-            : "Falha no envio. Confira o cadastro."
-          : "Confira o código no seu e-mail.",
-      );
+      if (!data.session) tell("Cadastro indisponível. Procure o administrador.");
     } catch {
       tell("Falha de conexão. Tente novamente.");
     } finally {
       loginPendingRef.current = false;
       setLoginPending(false);
-    }
-  }
-  async function verify(token: string) {
-    try {
-      const { error } = await client!.auth.verifyOtp({
-        email: address,
-        token,
-        type: "email",
-      });
-      if (error) return tell("Código inválido ou expirado.");
-      setAddress("");
-      tell("");
-    } catch {
-      tell("Falha de conexão. Tente novamente.");
     }
   }
   return {
@@ -104,12 +77,6 @@ export function useAccount() {
     },
     login,
     loginPending,
-    verify,
-    address,
-    reset: () => {
-      setAddress("");
-      tell("");
-    },
     notice,
     invalid,
     logout: async () => {
