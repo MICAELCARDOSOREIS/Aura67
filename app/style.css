@@ -2045,12 +2045,15 @@ input::placeholder {
 }
 .channel-call[data-active="false"] {
   display: flex;
+  flex: 0 0 auto;
+  max-height: max(55%, calc(100% - 155px));
+  container-type: inline-size;
   background: var(--surface-raised);
 }
 .channel-call[data-active="false"] .call-player {
   margin: auto;
-  width: min(100%, 520px);
-  padding: 20px;
+  width: min(100%, 860px);
+  padding: 10px 16px 14px;
 }
 .channel-call .call-dialog-head {
   flex-wrap: wrap;
@@ -2060,10 +2063,17 @@ input::placeholder {
   color: var(--quiet);
   font-size: 13px;
 }
+.channel-call[data-active="false"] .call-dialog-head {
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
+}
 .channel-call .call-intro {
-  padding-bottom: 0;
+  padding: 10px 0 0;
+  gap: 8px;
 }
 .call-intro p {
+  margin: 0;
+  line-height: 1.35;
   color: var(--muted);
   font-size: 14px;
 }
@@ -2083,6 +2093,27 @@ input::placeholder {
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
+}
+@container (min-width: 680px) {
+  .call-modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .call-modes label {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    gap: 8px;
+    font-size: 15px;
+    line-height: 1.25;
+    padding: 8px 10px;
+  }
+}
+@container (max-width: 679px) {
+  .call-modes label {
+    min-height: 44px;
+    padding-block: 6px;
+  }
 }
 .call-modes label:hover {
   background: var(--surface-hover);
@@ -2371,7 +2402,10 @@ input::placeholder {
   .pass-body, .pass-head { padding: 12px; }
   .pass-actions button { padding-inline: 8px; }
 }
-.community-content > .channel-call {flex:0 1 44%;min-height:150px}
+.community-content > .channel-call[data-active="true"] {
+  flex: 0 1 44%;
+  min-height: 150px;
+}
 .voice-heading,.voice-list:not(:empty){padding:10px 12px;font-size:13px;color:var(--text)}
 .voice-list{max-height:25vh;overflow:auto}
 .voice-list div{padding:4px 6px;border-left:3px solid transparent;overflow-wrap:anywhere}
