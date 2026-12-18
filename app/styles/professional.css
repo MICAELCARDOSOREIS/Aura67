@@ -23,7 +23,7 @@
 }
 /* Componentes Tailwind reutilizáveis */
 .icon-btn { @apply grid size-10 flex-none place-items-center rounded-lg text-quiet transition-colors hover:bg-hover hover:text-white max-[800px]:size-11; }
-.channel-item { @apply flex min-h-9 w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-[15px] font-medium text-faint transition-colors hover:bg-hover hover:text-white aria-pressed:bg-active aria-pressed:text-white max-[800px]:min-h-11; }
+.channel-item { @apply flex min-h-9 w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-[15px] font-medium text-faint transition-colors hover:bg-hover hover:text-white aria-pressed:bg-active aria-pressed:text-white max-[800px]:min-h-12; }
 .rail-btn { @apply relative grid size-12 flex-none place-items-center rounded-full bg-elevated font-semibold text-white transition-[background-color,border-radius] duration-150 hover:rounded-2xl hover:bg-accent-strong aria-pressed:rounded-2xl aria-pressed:bg-accent-strong max-[800px]:size-10; }
 .onboarding-step { @apply flex items-center gap-3 rounded-xl border border-line bg-sidebar px-3.5 py-3 text-left text-sm text-muted; }
 .onboarding-step button { @apply ml-auto flex-none; }
@@ -157,7 +157,7 @@ body { background: var(--bg-chat); color: var(--text-normal); }
 
 /* Composer flutuante */
 .composer {
-  margin: 0 16px max(20px, env(safe-area-inset-bottom));
+  margin: 0 max(16px, var(--safe-right)) max(20px, var(--safe-bottom)) max(16px, var(--safe-left));
   padding: 4px 6px 4px 16px; min-height: 48px;
   background: #383a40; border: 1px solid transparent; border-radius: var(--radius-md);
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
@@ -165,8 +165,9 @@ body { background: var(--bg-chat); color: var(--text-normal); }
 }
 .composer:focus-within { border-color: #4e5058; box-shadow: 0 4px 20px rgb(0 0 0 / 35%); }
 .composer textarea { color: var(--text-normal); font-size: var(--font-size-md); }
-.composer textarea::placeholder { color: #87898f; }
-.composer .app-button { min-height: 40px; min-width: 40px; border-radius: var(--radius-sm); color: var(--text-muted); }
+/* faint sobre o fundo do composer (#383a40): 4,74:1, AA (antes 3,25:1). */
+.composer textarea::placeholder { color: var(--text-faint); }
+.composer .app-button { min-height: var(--target-min); min-width: var(--target-min); border-radius: var(--radius-sm); color: var(--text-muted); }
 .composer .app-button:hover:not(:disabled) { color: var(--text-strong); }
 .composer .app-button--primary { background: transparent; color: var(--accent-soft); }
 .composer .app-button--primary:hover:not(:disabled) { background: var(--accent-strong); color: #fff; }
@@ -181,7 +182,7 @@ body { background: var(--bg-chat); color: var(--text-normal); }
 .member-list div:hover { background: var(--bg-hover); color: var(--text-normal); }
 
 /* ---------- Botões, diálogos, popovers ---------- */
-.app-button { border-radius: var(--radius-sm); font-size: var(--font-size-sm); font-weight: 600; min-height: 40px; }
+.app-button { border-radius: var(--radius-sm); font-size: var(--font-size-sm); font-weight: 600; min-height: var(--target-min); }
 .app-button--primary { background: var(--accent-strong); }
 .app-button--primary:hover:not(:disabled) { background: #4752c4; }
 .app-button--ghost { color: var(--text-normal); background: #4e5058; }
@@ -189,6 +190,8 @@ body { background: var(--bg-chat); color: var(--text-normal); }
 .channel-nav .app-button--ghost, .user-dock .app-button--ghost,
 .conversation-actions .app-button--ghost, .composer .app-button--ghost { background: transparent; }
 dialog.community-dialog, .finder {
+  max-height: calc(var(--app-height) - 32px);
+  overflow-y: auto; overscroll-behavior: contain;
   border: 0; border-radius: var(--radius-lg);
   background: var(--bg-elevated); color: var(--text-normal);
   box-shadow: var(--shadow-modal); padding: 0;
@@ -207,7 +210,7 @@ dialog::backdrop { background: rgb(0 0 0 / 65%); backdrop-filter: blur(2px); }
 input, select, textarea { color-scheme: dark; }
 .community-form input, .auth-form input, .queue-form input, .community-sections select {
   background: var(--bg-input); border: 1px solid #2b2c33; border-radius: var(--radius-sm);
-  color: var(--text-normal); min-height: 40px; padding: 8px 10px;
+  color: var(--text-normal); min-height: var(--target-min); padding: 8px 10px;
 }
 .community-form input:focus, .auth-form input:focus, .queue-form input:focus {
   outline: none; border-color: var(--accent-soft); box-shadow: 0 0 0 2px #5865f244;

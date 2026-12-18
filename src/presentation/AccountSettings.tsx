@@ -101,6 +101,11 @@ export function AccountSettings({
       <Field
         label="Seu apelido"
         counter={`${value.length}/32`}
+        error={
+          profileFeedback === "error"
+            ? "Não foi possível salvar o apelido. Verifique a conexão e tente de novo."
+            : undefined
+        }
         hint={
           changed
             ? online
@@ -113,6 +118,7 @@ export function AccountSettings({
       >
         <Input
           id="community-profile"
+          className="max-[640px]:min-h-12 max-[640px]:text-base"
           name="nickname"
           autoComplete="nickname"
           required
@@ -127,41 +133,19 @@ export function AccountSettings({
           }}
         />
       </Field>
-      {(profileSaving || profileFeedback !== "idle") && (
-        <Notice
-          tone={
-            profileFeedback === "error"
-              ? "error"
-              : profileFeedback === "saved"
-                ? "success"
-                : "info"
-          }
-          action={
-            profileFeedback === "error" ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-11 px-2 text-[#ffc2b8] underline underline-offset-2"
-                disabled={profileSaving || vm.busy}
-                onClick={saveProfile}
-              >
-                Tentar novamente
-              </Button>
-            ) : undefined
-          }
-        >
+      {(profileSaving || profileFeedback === "saved") && (
+        <Notice tone={profileFeedback === "saved" ? "success" : "info"}>
           {profileSaving
             ? "Salvando apelido…"
-            : profileFeedback === "saved"
-              ? "Alteração salva. Apelido atualizado."
-              : "Não foi possível salvar o apelido."}
+            : "Alteração salva. Apelido atualizado."}
         </Notice>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 max-[640px]:sticky max-[640px]:bottom-0 max-[640px]:z-10 max-[640px]:-mx-3 max-[640px]:border-t max-[640px]:border-line max-[640px]:bg-surface-raised max-[640px]:px-3 max-[640px]:py-2.5">
         {draft !== null && value !== nickname && (
           <Button
             type="button"
             variant="ghost"
+            className="max-[640px]:min-h-12 max-[640px]:flex-1"
             onClick={() => {
               setDraft(null);
               setProfileFeedback("idle");
@@ -171,7 +155,21 @@ export function AccountSettings({
             Desfazer
           </Button>
         )}
-        <Button disabled={!changed || vm.busy || profileSaving}>
+        {profileFeedback === "error" && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-[#ffc2b8] underline underline-offset-2 max-[640px]:min-h-12 max-[640px]:flex-1"
+            disabled={profileSaving || vm.busy}
+            onClick={saveProfile}
+          >
+            Tentar novamente
+          </Button>
+        )}
+        <Button
+          disabled={!changed || vm.busy || profileSaving}
+          className="max-[640px]:min-h-12 max-[640px]:flex-1"
+        >
           {profileSaving ? "Salvando…" : "Salvar apelido"}
         </Button>
       </div>
@@ -197,14 +195,18 @@ export function AccountSettings({
         <div className="settings-actions flex flex-wrap gap-2">
           <Button
             variant="ghost"
-            className="border border-line"
+            className="border border-line max-[640px]:min-h-12 max-[640px]:flex-1"
             disabled={vm.busy}
             onClick={() => vm.task("disable")}
           >
             Desativar
           </Button>
           {vm.pushState !== "denied" && (
-            <Button disabled={vm.busy} onClick={() => vm.task("enable")}>
+            <Button
+              disabled={vm.busy}
+              className="max-[640px]:min-h-12 max-[640px]:flex-1"
+              onClick={() => vm.task("enable")}
+            >
               Ativar notificações
             </Button>
           )}
@@ -239,7 +241,7 @@ export function AccountSettings({
           type="button"
           key={format}
           className={cx(
-            "export-option flex min-h-11 w-full items-center gap-3 rounded-2xl border border-line bg-sidebar p-4 text-left text-ink",
+            "export-option flex min-h-11 w-full items-center gap-3 rounded-2xl border border-line bg-sidebar p-4 text-left text-ink max-[640px]:min-h-16",
             "motion-safe:transition-colors hover:border-accent-soft/50 hover:bg-hover disabled:opacity-50",
             focusRing,
           )}
@@ -323,7 +325,7 @@ export function AccountSettings({
           online && (
             <Button
               variant="ghost"
-              className="text-[#ffc2b8] hover:bg-[#3c2328] hover:text-[#ffd9d2]"
+              className="text-[#ffc2b8] hover:bg-[#3c2328] hover:text-[#ffd9d2] max-[640px]:min-h-12 max-[640px]:w-full"
               onClick={() => setConfirmExit(true)}
             >
               <LogOut size={18} aria-hidden="true" />

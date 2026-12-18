@@ -15,6 +15,7 @@ import {
   type AssignableRole,
 } from "../../domain/roles";
 import { Invite } from "./Invite";
+import { ConfirmDialog } from "../ui";
 
 type CommunityVm = ReturnType<typeof useCommunity>;
 
@@ -38,7 +39,7 @@ export function MembersPanel({ vm, user }: { vm: CommunityVm; user: string }) {
         <ul className="m-0 grid list-none gap-2 p-0">
           {vm.members.map((member) => (
             <li
-              className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-3"
+              className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3"
               key={member.user_id}
             >
               <span
@@ -51,7 +52,7 @@ export function MembersPanel({ vm, user }: { vm: CommunityVm; user: string }) {
                 {vm.name(member.user_id)}
                 {member.user_id === user ? " · Você" : ""}
               </span>
-              <span className="flex-none text-sm text-muted">
+              <span className="flex-none text-sm text-muted max-[640px]:ml-auto">
                 {roleLabel(member.role)}
               </span>
             </li>
@@ -88,7 +89,7 @@ export function InvitesPanel({ vm }: { vm: CommunityVm }) {
         </p>
       </header>
       <details className="role-section rounded-xl border border-line bg-surface">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-semibold">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-semibold max-[640px]:min-h-12">
           <Link2 size={17} aria-hidden="true" /> Opções avançadas
         </summary>
         <div className="grid gap-3 border-t border-line p-3 sm:grid-cols-2">
@@ -100,8 +101,9 @@ export function InvitesPanel({ vm }: { vm: CommunityVm }) {
             <span className="font-normal text-muted">opcional</span>
             <input
               id="invite-max-uses"
-              className="min-h-11 rounded-lg border border-line bg-canvas px-3 text-ink"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-ink max-[640px]:min-h-12 max-[640px]:text-base"
               type="number"
+              inputMode="numeric"
               min={1}
               max={1000}
               value={maxUses}
@@ -117,8 +119,9 @@ export function InvitesPanel({ vm }: { vm: CommunityVm }) {
             <span className="font-normal text-muted">opcional</span>
             <input
               id="invite-expires-hours"
-              className="min-h-11 rounded-lg border border-line bg-canvas px-3 text-ink"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-ink max-[640px]:min-h-12 max-[640px]:text-base"
               type="number"
+              inputMode="numeric"
               min={1}
               max={8760}
               value={expiresInHours}
@@ -183,15 +186,18 @@ export function RolesPanel({
           options.some((role) => vm.canAssign(member.role, role));
         return (
           <div
-            className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3"
+            className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 max-[640px]:flex-wrap"
             key={member.user_id}
           >
-            <span className="min-w-0 flex-1 truncate" dir="auto">
+            <span
+              className="min-w-0 flex-1 truncate max-[640px]:basis-full"
+              dir="auto"
+            >
               {vm.name(member.user_id)}
             </span>
             {editable ? (
               <select
-                className="min-h-10 max-w-48 rounded-lg border border-line bg-canvas px-2 text-ink"
+                className="min-h-11 max-w-48 rounded-lg border border-line bg-canvas px-2 text-ink max-[640px]:min-h-12 max-[640px]:w-full max-[640px]:max-w-none max-[640px]:text-base"
                 aria-label={`Cargo de ${vm.name(member.user_id)}`}
                 value={member.role}
                 disabled={vm.busy}
@@ -210,7 +216,7 @@ export function RolesPanel({
                 ))}
               </select>
             ) : (
-              <span className="flex-none text-sm text-muted">
+              <span className="flex-none text-sm text-muted max-[640px]:ml-auto">
                 {roleLabel(member.role)}
               </span>
             )}
@@ -237,7 +243,7 @@ export function ChannelsPanel({
       className="grid min-w-0 gap-3"
       aria-labelledby="community-channels-title"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-3 max-[640px]:flex-col max-[640px]:items-stretch">
         <div>
           <h3
             id="community-channels-title"
@@ -250,7 +256,10 @@ export function ChannelsPanel({
           </p>
         </div>
         {vm.canCreateChannel && vm.space && (
-          <Button onClick={openChannelDialog}>
+          <Button
+            className="max-[640px]:min-h-12 max-[640px]:w-full"
+            onClick={openChannelDialog}
+          >
             <Hash size={16} aria-hidden="true" />
             Novo canal
           </Button>
@@ -269,7 +278,9 @@ export function ChannelsPanel({
                   {voice ? <Volume2 size={18} /> : <Hash size={18} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <strong className="block">{channel.name}</strong>
+                  <strong className="block break-words" dir="auto">
+                    {channel.name}
+                  </strong>
                   <span className="text-xs text-muted">
                     {voice ? "Voz" : "Texto"}
                     {voice && (!online || !callsEnabled)
@@ -277,7 +288,7 @@ export function ChannelsPanel({
                       : ""}
                   </span>
                   {channel.topic && (
-                    <span className="mt-1 block text-sm text-muted">
+                    <span className="mt-1 block break-words text-sm text-muted">
                       {channel.topic}
                     </span>
                   )}
@@ -302,6 +313,7 @@ export function DangerPanel({
   vm: CommunityVm;
   onComplete: () => void;
 }) {
+  const [confirming, setConfirming] = useState<"leave" | "delete" | null>(null);
   if (!vm.space || (!vm.canLeaveSpace && !vm.canDeleteSpace)) return null;
   return (
     <section
@@ -316,18 +328,14 @@ export function DangerPanel({
       </h3>
       {vm.canLeaveSpace && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#654149] pb-3">
-          <span className="text-sm">
+          <span className="min-w-0 flex-1 text-sm max-[640px]:basis-full">
             Você deixará de ver os canais desta comunidade.
           </span>
           <Button
             variant="ghost"
-            className="border border-[#8a4a55] text-[#ffc2c9]"
+            className="border border-[#8a4a55] text-[#ffc2c9] max-[640px]:min-h-12 max-[640px]:w-full"
             disabled={vm.busy}
-            onClick={() => {
-              if (window.confirm(`Sair da comunidade “${vm.space!.name}”?`)) {
-                vm.run("leave", "", vm.space!.id, { onSuccess: onComplete });
-              }
-            }}
+            onClick={() => setConfirming("leave")}
           >
             Sair da comunidade
           </Button>
@@ -335,27 +343,41 @@ export function DangerPanel({
       )}
       {vm.canDeleteSpace && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm">
+          <span className="min-w-0 flex-1 text-sm max-[640px]:basis-full">
             A comunidade e suas conversas serão excluídas permanentemente.
           </span>
           <Button
             variant="ghost"
-            className="border border-[#8a4a55] bg-[#48232b] text-[#ffc2c9]"
+            className="border border-[#8a4a55] bg-[#48232b] text-[#ffc2c9] max-[640px]:min-h-12 max-[640px]:w-full"
             disabled={vm.busy}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Excluir permanentemente “${vm.space!.name}” e suas mensagens?`,
-                )
-              ) {
-                vm.run("delete", "", vm.space!.id, { onSuccess: onComplete });
-              }
-            }}
+            onClick={() => setConfirming("delete")}
           >
             Excluir comunidade
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirming !== null}
+        title={
+          confirming === "delete"
+            ? "Excluir esta comunidade?"
+            : "Sair desta comunidade?"
+        }
+        description={
+          confirming === "delete"
+            ? `“${vm.space.name}” e suas mensagens serão excluídas permanentemente. Não dá para desfazer.`
+            : `Você deixará de ver os canais de “${vm.space.name}”. Para voltar, precisará de um novo convite.`
+        }
+        confirmLabel={confirming === "delete" ? "Excluir" : "Sair"}
+        busy={vm.busy}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          if (confirming) {
+            vm.run(confirming, "", vm.space!.id, { onSuccess: onComplete });
+          }
+          setConfirming(null);
+        }}
+      />
     </section>
   );
 }

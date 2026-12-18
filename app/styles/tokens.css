@@ -29,6 +29,9 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --radius-sheet: 20px;
+  --shadow-sm: 0 2px 8px rgb(0 0 0 / 28%);
+  --shadow-card: 0 8px 24px rgb(0 0 0 / 32%);
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 45%);
   --shadow-modal: 0 24px 64px rgb(0 0 0 / 55%);
 }
@@ -70,7 +73,9 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  --space-7: 28px;
   --space-8: 32px;
+  --space-10: 40px;
   --font-size-xs: 12px;
   --font-size-sm: 14px;
   --font-size-md: 15px;
@@ -78,15 +83,34 @@
   --font-size-lg: 18px;
   --font-size-xl: 20px;
   --font-size-2xl: 24px;
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
   --duration-fast: 120ms;
   --duration-base: 180ms;
   --duration-slow: 280ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1);
+  /* Alvo mínimo geral (44px) e de controles primários no mobile (48px). */
   --target-min: 44px;
+  --target-primary: 48px;
+  /* Foco: anel ciano + halo, visível sobre qualquer superfície escura. */
+  --focus-ring: 0 0 0 2px var(--canvas), 0 0 0 5px rgb(87 200 232 / 55%);
+  /* Áreas seguras (notch/barra de gestos) e altura útil da janela. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --app-height: 100vh;
+  --z-toast: 120;
+  --z-sheet: 110;
   --success: #6fd598;
   --success-surface: #1d3325;
   --warning: #ffd479;
   --warning-surface: #38301c;
+}
+@supports (height: 100dvh) {
+  :root { --app-height: 100dvh; }
 }
 }

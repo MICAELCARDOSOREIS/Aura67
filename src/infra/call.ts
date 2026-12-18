@@ -64,12 +64,20 @@ export async function join(
   const ui = document.createElement("rtk-meeting");
   const canProduceVideo =
     meeting.self.permissions.canProduceVideo === "ALLOWED";
+  // RealtimeKit publica câmera e tela como tracks independentes (permissões
+  // separadas canProduceVideo/canProduceScreenshare): ligar uma não desliga
+  // a outra, então a facecam funciona se o preset liberar as duas. A UI do
+  // SDK mostra tela e câmera em tiles próprios — o PiP sobreposto é do modo
+  // direto. Se o preset negar uma das permissões, só aquela fica bloqueada.
+  const canProduceScreenshare =
+    meeting.self.permissions.canProduceScreenshare === "ALLOWED";
   let audioEnabled = meeting.self.audioEnabled;
   let videoEnabled = meeting.self.videoEnabled;
   let screenShareEnabled = meeting.self.screenShareEnabled;
   let cameraError = canProduceVideo
     ? undefined
     : "Este canal não permite publicar vídeo. O preset da chamada precisa liberar a câmera.";
+  let streamSettings: StreamSettings = { quality: "720p", fps: 30 };
   const reportMedia = (patch: Partial<MediaState> = {}) => {
     if (signal.aborted) return;
     const peers = [...meeting.participants.joined.values()];
@@ -78,13 +86,17 @@ export async function join(
       audio: audioEnabled,
       video: videoEnabled,
       screen: screenShareEnabled,
+      facecam: videoEnabled && screenShareEnabled,
       peers: peers.length,
       role,
+      quality: streamSettings.quality,
+      fps: streamSettings.fps,
       videoPeers: peers.filter((participant) => participant.videoEnabled || participant.screenShareEnabled).length,
       participants: peers.map((participant) => ({
         id: participant.id,
         name: participant.name,
         live: participant.screenShareEnabled,
+        video: participant.videoEnabled,
         speaking: false,
         volume: () => {},
       })),
@@ -105,6 +117,9 @@ export async function join(
     if (!meeting.self?.disableScreenShare)
       throw Error("Controle de captura indisponível");
     await meeting.self.disableScreenShare();
+    // Parar a tela não desliga a câmera (facecam volta a ser só câmera).
+    screenShareEnabled = false;
+    reportMedia();
   };
   const onShare = ({
     screenShareEnabled: enabled,
@@ -177,11 +192,16 @@ export async function join(
       if (device === "audio") {
         if (enabled) await meeting.self.enableAudio();
         else meeting.self.disableAudio();
+        audioEnabled = enabled;
       } else if (enabled) {
+        // Câmera durante o compartilhamento = facecam; não para a tela.
         await meeting.self.enableVideo();
+        videoEnabled = true;
       } else {
         meeting.self.disableVideo();
+        videoEnabled = false;
       }
+      reportMedia();
     },
     startScreenShare: async (mode) => {
       if (role === "audience")
@@ -193,13 +213,21 @@ export async function join(
       ) {
         throw Error("Compartilhamento de tela indisponível neste preset.");
       }
-      await meeting.self.enableScreenShare();
-      const track = meeting.self.screenShareTracks?.video;
-      if (track) {
-        if (mode === "game") track.contentHint = "motion";
-        screenShareEnabled = true;
-        reportMedia({ screen: true });
+      // Compartilhar a tela não desliga a câmera: com as duas ligadas, a
+      // câmera continua como facecam.
+      try {
+        await meeting.self.enableScreenShare();
+      } catch (error) {
+        if (!canProduceScreenshare)
+          throw Error(
+            "Este canal não permite compartilhar tela. O preset da chamada precisa liberar a tela.",
+          );
+        throw error;
       }
+      screenShareEnabled = true;
+      const track = meeting.self.screenShareTracks?.video;
+      if (track && mode === "game") track.contentHint = "motion";
+      reportMedia();
       if (signal.aborted) {
         await stopScreenShare();
         signal.throwIfAborted();
@@ -209,11 +237,8 @@ export async function join(
       const track = meeting.self?.screenShareTracks?.video;
       if (!track) throw Error("Faixa de transmissão indisponível");
       await constrainStreamTrack(track, settings);
-      reportMedia({
-        screen: screenShareEnabled,
-        quality: settings.quality,
-        fps: settings.fps,
-      });
+      streamSettings = settings;
+      reportMedia();
     },
     stopScreenShare,
   };

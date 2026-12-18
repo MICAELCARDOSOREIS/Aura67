@@ -6,6 +6,10 @@ test("gerencia o perfil pelo teclado em tela estreita", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByText("Comece a conversa")).toBeVisible();
+  // "Minha conta" mora na gaveta de navegação no celular.
+  await page
+    .getByRole("button", { name: "Voltar para a lista de canais" })
+    .click();
   const trigger = page.getByRole("button", { name: "Minha conta" });
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Minha conta" });

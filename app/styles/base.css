@@ -11,6 +11,27 @@ body {
   min-height: 100%;
   margin: 0;
 }
+html {
+  height: 100%;
+}
+body {
+  /* dvh acompanha a barra do navegador mobile sem salto de layout. */
+  min-height: var(--app-height);
+}
+/* Altura útil reutilizável e respiro das áreas seguras do aparelho. */
+.app-viewport {
+  height: var(--app-height);
+  min-height: var(--app-height);
+}
+.safe-area {
+  padding-top: var(--safe-top);
+  padding-right: var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+  padding-left: var(--safe-left);
+}
+.safe-area-bottom {
+  padding-bottom: var(--safe-bottom);
+}
 
 body:has(.auth-panel) {
   background:
@@ -19,8 +40,20 @@ body:has(.auth-panel) {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
+}
+/* Toque sem atraso de zoom duplo nem brilho cinza do navegador. */
+button,
+a,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -128,6 +161,7 @@ button {
   position: absolute;
   z-index: 20;
   width: min(420px, calc(100vw - 32px));
+  width: min(420px, calc(100dvw - 32px));
   max-height: min(62dvh, 560px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -177,6 +211,7 @@ button {
 }
 
 .landscape {
+  display: block;
   width: min(100%, 370px);
   height: clamp(100px, 22dvh, 185px);
   margin: 0 auto 14px;
@@ -250,7 +285,8 @@ button {
 
 textarea::placeholder,
 input::placeholder {
-  color: #bfc2ca;
+  /* faint sobre input/canvas: contraste AA (>= 4.5:1). */
+  color: var(--color-faint);
   opacity: 1;
 }
 

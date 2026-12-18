@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AtSign, Hash, Search, SearchX, X } from "lucide-react";
+import { SheetHandle, sheetClass, useSheetDrag } from "./community/sheet";
 import { EmptyState, IconButton, Kbd, cx, focusRing } from "./ui";
 
 /**
- * Paleta de busca (Ctrl/⌘ K): campo de texto + lista de botões
- * navegável por setas (destaque anunciado), Enter abre, Esc fecha
- * (nativo do dialog). Sem combobox/listbox: o campo continua textbox.
+ * Paleta de busca (Ctrl/⌘ K ou toque no botão "Buscar canal"): campo de
+ * texto + lista de botões navegável por setas (destaque anunciado),
+ * Enter abre, Esc fecha (nativo do dialog). Sem combobox/listbox: o
+ * campo continua textbox. No celular o botão fica visível (sem a dica
+ * de teclado) e a paleta vira folha inferior de largura total, com
+ * alvos de 48px e a lista rolando por dentro.
  */
 export function ChannelFinder({
   channels,
@@ -21,6 +25,7 @@ export function ChannelFinder({
   const [term, setTerm] = useState("");
   const [active, setActive] = useState(0);
   const listId = useId();
+  const drag = useSheetDrag(() => dialog.current?.close());
   const results = channels.filter((c) =>
     c.name
       .toLocaleLowerCase("pt-BR")
@@ -46,14 +51,28 @@ export function ChannelFinder({
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
+  // Mantém o item destacado visível ao navegar com as setas.
+  useEffect(() => {
+    const target = results[active];
+    if (target && dialog.current?.open) {
+      document
+        .getElementById(`${listId}-${target.id}`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
   function go(id: string) {
     dialog.current?.close();
     select(id);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLTextAreaElement>(".composer textarea")
-        ?.focus(),
-    );
+    // Só devolve o foco ao campo de mensagem com teclado físico; no
+    // toque isso abriria o teclado virtual sem a pessoa pedir.
+    if (window.matchMedia("(pointer: fine)").matches) {
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLTextAreaElement>(".composer textarea")
+          ?.focus(),
+      );
+    }
   }
   const label = direct ? "Buscar conversa" : "Buscar canal";
   return (
@@ -62,7 +81,8 @@ export function ChannelFinder({
         type="button"
         className={cx(
           "find-channel mx-2.5 mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3 text-sm text-quiet",
-          "motion-safe:transition-colors hover:border-accent-soft/50 hover:text-ink max-[800px]:hidden",
+          "motion-safe:transition-colors hover:border-accent-soft/50 hover:text-ink",
+          "max-[800px]:mx-2 max-[800px]:mb-2 max-[800px]:mt-2 max-[800px]:min-h-12 max-[800px]:text-[15px]",
           focusRing,
         )}
         aria-haspopup="dialog"
@@ -71,13 +91,21 @@ export function ChannelFinder({
       >
         <Search size={16} aria-hidden="true" className="flex-none" />
         <span className="flex-1 text-left">{label}</span>
-        <Kbd>Ctrl K</Kbd>
+        <span className="max-[800px]:hidden">
+          <Kbd>Ctrl K</Kbd>
+        </span>
       </button>
       <dialog
-        className="finder fixed inset-x-0 top-[12dvh] mx-auto w-[min(520px,calc(100vw-24px))] overflow-hidden rounded-3xl border border-line bg-elevated p-0 text-ink shadow-[var(--shadow-modal)] backdrop:bg-black/70 backdrop:backdrop-blur-[2px]"
+        data-sheet
+        className={cx(
+          "finder fixed inset-x-0 top-[12dvh] mx-auto flex-col overflow-hidden rounded-3xl border border-line bg-elevated p-0 text-ink shadow-[var(--shadow-modal)] backdrop:bg-black/70 backdrop:backdrop-blur-[2px] open:flex",
+          "w-[min(520px,calc(100vw-24px))]",
+          sheetClass,
+        )}
         ref={dialog}
         aria-label={label}
         onClose={() => {
+          if (dialog.current) dialog.current.style.transform = "";
           setTerm("");
           setActive(0);
         }}
@@ -85,8 +113,9 @@ export function ChannelFinder({
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
       >
+        <SheetHandle drag={drag} />
         <form
-          className="flex items-center gap-2 border-b border-line bg-sidebar px-3 py-2 focus-within:shadow-[inset_0_0_0_2px_var(--color-cyan)]"
+          className="flex flex-none items-center gap-1.5 border-b border-line bg-sidebar px-3 py-2 focus-within:shadow-[inset_0_0_0_2px_var(--color-cyan)] max-[640px]:px-2 max-[640px]:pt-1"
           onSubmit={(e) => {
             e.preventDefault();
             const target = results[active] ?? results[0];
@@ -99,8 +128,10 @@ export function ChannelFinder({
             className="flex-none text-accent-soft"
           />
           <input
-            className="min-h-11 min-w-0 flex-1 bg-transparent px-1.5 text-base text-ink placeholder:text-faint focus-visible:outline-none"
+            className="min-h-11 min-w-0 flex-1 bg-transparent px-1.5 text-base text-ink placeholder:text-faint focus-visible:outline-none max-[640px]:min-h-12"
             ref={input}
+            type="search"
+            enterKeyHint="search"
             aria-controls={listId}
             aria-describedby={`${listId}-hint`}
             aria-label={label}
@@ -122,15 +153,29 @@ export function ChannelFinder({
               );
             }}
           />
+          {term && (
+            <IconButton
+              label="Limpar busca"
+              className="max-[640px]:size-12"
+              onClick={() => {
+                setTerm("");
+                setActive(0);
+                input.current?.focus();
+              }}
+            >
+              <X size={20} aria-hidden="true" />
+            </IconButton>
+          )}
           <IconButton
             label="Fechar busca"
             tooltip="Fechar busca (Esc)"
+            className="max-[640px]:size-12"
             onClick={() => dialog.current?.close()}
           >
             <X size={20} aria-hidden="true" />
           </IconButton>
         </form>
-        <div className="max-h-[52dvh] overflow-y-auto overscroll-contain p-2">
+        <div className="max-h-[52dvh] min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 max-[640px]:max-h-none">
           {results.length > 0 ? (
             <ul
               id={listId}
@@ -144,7 +189,7 @@ export function ChannelFinder({
                     aria-current={index === active ? "true" : undefined}
                     className={cx(
                       "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[15px] font-medium",
-                      "motion-safe:transition-colors",
+                      "motion-safe:transition-colors max-[640px]:min-h-12",
                       index === active
                         ? "bg-accent/30 text-white shadow-[inset_2px_0_0_var(--color-cyan)]"
                         : "text-muted hover:bg-hover hover:text-white",
@@ -160,10 +205,12 @@ export function ChannelFinder({
                     />
                     <span className="min-w-0 flex-1 truncate">{c.name}</span>
                     {index === active && (
-                      <Kbd>
-                        <span aria-hidden="true">↵</span>
-                        <span className="sr-only">Enter para abrir</span>
-                      </Kbd>
+                      <span className="max-[640px]:hidden">
+                        <Kbd>
+                          <span aria-hidden="true">↵</span>
+                          <span className="sr-only">Enter para abrir</span>
+                        </Kbd>
+                      </span>
                     )}
                   </button>
                 </li>
@@ -182,23 +229,24 @@ export function ChannelFinder({
             />
           )}
         </div>
-        <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-quiet">
-          <span className="inline-flex items-center gap-1.5">
+        <p className="m-0 flex flex-none flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-quiet max-[640px]:pb-[max(10px,env(safe-area-inset-bottom))]">
+          <span className="inline-flex items-center gap-1.5 max-[640px]:hidden">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd> navegar
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 max-[640px]:hidden">
             <Kbd>Enter</Kbd> abrir
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 max-[640px]:hidden">
             <Kbd>Esc</Kbd> fechar
           </span>
-          <span role="status" className="ml-auto">
+          <span role="status" className="ml-auto max-[640px]:ml-0">
             {results.length} {results.length === 1 ? "resultado" : "resultados"}
             {results[active] ? `. Selecionado: ${results[active].name}` : ""}
           </span>
           <span id={`${listId}-hint`} className="sr-only">
-            Use as setas para escolher e Enter para abrir.
+            Use as setas para escolher e Enter para abrir. No celular, toque em
+            um resultado para abrir.
           </span>
         </p>
       </dialog>

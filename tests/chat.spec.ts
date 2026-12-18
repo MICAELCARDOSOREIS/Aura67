@@ -7,9 +7,12 @@ test("sincroniza duas abas, isola canais e persiste no celular", async ({
   const second = await context.newPage();
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
+  // No celular a navegação é uma gaveta: o chat abre em largura total
+  // e o botão voltar leva à lista de canais.
   await expect(
-    page.getByRole("button", { name: "aura67 — início" }),
+    page.getByRole("button", { name: "Voltar para a lista de canais" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: /jogos/i })).toBeHidden();
   for (const tab of [page, second]) {
     await tab.goto("/");
     await expect(tab.getByText("Comece a conversa")).toBeVisible();
@@ -17,6 +20,9 @@ test("sincroniza duas abas, isola canais e persiste no celular", async ({
   await page.getByLabel("Mensagem", { exact: true }).fill("Olá, aura!");
   await page.getByLabel("Enviar").click();
   await expect(second.getByText("Olá, aura!")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Voltar para a lista de canais" })
+    .click();
   await page.getByRole("button", { name: /jogos/i }).click();
   await expect(page.getByText("Comece a conversa")).toBeVisible();
   await expect(page.getByText("Olá, aura!")).toHaveCount(0);

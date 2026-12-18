@@ -282,9 +282,6 @@
   overscroll-behavior: contain;
 }
 @media (max-width: 800px) {
-  .find-channel {
-    display: none;
-  }
   .user-dock {
     margin: 0;
     border-radius: 0;
@@ -371,4 +368,27 @@
   gap: var(--space-2);
   padding: 8px;
 }
+
+/* Celular: busca de canais tocável, sem rolagem horizontal. */
+@media (max-width: 640px) {
+  .find-channel {
+    min-height: 48px;
+  }
+  .finder form input {
+    min-height: 48px;
+    font-size: var(--font-size-base);
+  }
+  .finder > div {
+    max-height: none;
+    overscroll-behavior: contain;
+  }
+  .finder div button {
+    min-height: 48px;
+  }
+  .queue-form input {
+    min-height: 48px;
+    font-size: var(--font-size-base);
+  }
+}
+
 }

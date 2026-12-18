@@ -20,7 +20,12 @@ export function ServersPanel({
           title="Nenhum servidor selecionado"
           description="Crie uma comunidade ou entre usando um convite."
         />
-        <Button onClick={openServerDialog}>Adicionar servidor</Button>
+        <Button
+          className="max-[640px]:min-h-12 max-[640px]:w-full"
+          onClick={openServerDialog}
+        >
+          Adicionar servidor
+        </Button>
       </Card>
     );
   }
@@ -29,12 +34,20 @@ export function ServersPanel({
     <div className="grid min-w-0 gap-4">
       <Card className="active-server grid min-w-0 gap-4">
         <header className="flex min-w-0 flex-wrap items-center gap-3">
-          <Avatar name={space.name} size="lg" decorative className="rounded-2xl" />
+          <Avatar
+            name={space.name}
+            size="lg"
+            decorative
+            className="rounded-2xl"
+          />
           <div className="min-w-0 flex-1">
             <p className="m-0 text-xs font-bold uppercase tracking-wide text-accent-soft">
               Comunidade
             </p>
-            <h3 className="m-0 mt-0.5 truncate text-base font-bold">
+            <h3
+              className="m-0 mt-0.5 break-words text-base font-bold"
+              dir="auto"
+            >
               {space.name}
             </h3>
           </div>
@@ -55,6 +68,7 @@ export function ServersPanel({
           >
             <Field label="Nome da comunidade">
               <Input
+                className="max-[640px]:min-h-12 max-[640px]:text-base"
                 key={space.id + space.name}
                 id="community-rename"
                 name="name"
@@ -63,7 +77,10 @@ export function ServersPanel({
                 required
               />
             </Field>
-            <Button disabled={vm.busy} className="sm:justify-self-start">
+            <Button
+              disabled={vm.busy}
+              className="max-[640px]:min-h-12 max-[640px]:w-full sm:justify-self-start"
+            >
               Salvar nome
             </Button>
           </form>

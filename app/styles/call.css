@@ -382,6 +382,131 @@
   }
 }
 
+/* ---------- Facecam: câmera em PiP sobre a tela ----------
+   Posição/tamanho vêm de directCall.ts (left/top/width/transform inline,
+   padrão canto inferior direito). Arrastável por mouse/toque, toque
+   alterna o canto e a alça redimensiona. */
+.channel-call .call-stage .direct-grid .facecam-pip {
+  position: absolute;
+  z-index: 4;
+  aspect-ratio: 16 / 9;
+  min-width: min(96px, 48%);
+  max-width: 48%;
+  max-height: 52%;
+  overflow: hidden;
+  border: 2px solid rgb(255 255 255 / 85%);
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 55%);
+  cursor: grab;
+  touch-action: none;
+  transition:
+    left 180ms ease,
+    top 180ms ease,
+    transform 180ms ease,
+    width 180ms ease;
+}
+.channel-call .call-stage .direct-grid .facecam-pip[hidden] {
+  display: none;
+}
+.channel-call .call-stage .direct-grid .facecam-pip[data-dragging="true"] {
+  cursor: grabbing;
+  transition: none;
+}
+.channel-call .call-stage .direct-grid .facecam-pip:focus-visible {
+  outline: 3px solid var(--cyan, #57c8e8);
+  outline-offset: 2px;
+}
+.channel-call .call-stage .direct-grid .facecam-pip video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+/* Prévia local espelhada, como num espelho. */
+.channel-call
+  .call-stage
+  .direct-grid
+  .facecam-pip[data-local="true"]
+  video {
+  transform: scaleX(-1);
+}
+.channel-call .call-stage .direct-grid .facecam-pip-label {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 44px);
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 60%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.channel-call .call-stage .direct-grid .facecam-pip-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px 0 0;
+  background: rgb(20 21 27 / 70%);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.channel-call .call-stage .direct-grid .facecam-pip-resize:focus-visible {
+  outline: 3px solid var(--cyan, #57c8e8);
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel-call .call-stage .direct-grid .facecam-pip {
+    transition: none;
+  }
+}
+
+/* ---------- Controles: alvos ≥48px e estado ligado/desligado evidente ---------- */
+.channel-call .call-player .call-controls button {
+  min-height: 48px;
+  min-width: 48px;
+}
+.channel-call .call-player .call-controls button[aria-pressed="true"] {
+  background: #e8eaff;
+  color: #17181e;
+  box-shadow: inset 0 0 0 2px #626ce6;
+}
+.channel-call .call-player .call-controls button[aria-pressed="false"] {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%);
+}
+.channel-call .call-player .call-controls .call-control-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(127 127 160 / 22%);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.channel-call
+  .call-player
+  .call-controls
+  button[aria-pressed="true"]
+  .call-control-state {
+  background: #c9ceff;
+  color: #23264d;
+}
+
 /* Tile pequeno (faixa do spotlight/mobile): placeholder enxuto e sem
    botão Destacar sobreposto ao Girar — tocar no tile ainda destaca. */
 @container (max-height: 120px) {

@@ -104,7 +104,7 @@ export function FriendsPanel({
       >
         <section className="server-action min-w-0">
           <h3>
-            <UserPlus className="text-[#b8beff]" size={19} />
+            <UserPlus className="text-[#b8beff]" size={19} aria-hidden="true" />
             Adicionar pelo ID
           </h3>
           <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
@@ -112,7 +112,7 @@ export function FriendsPanel({
             recusar o pedido.
           </p>
           <form
-            className="community-form friend-form my-0 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[520px]:grid-cols-1"
+            className="community-form friend-form my-0 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[640px]:grid-cols-1"
             onSubmit={(event) => {
               event.preventDefault();
               vm.requestFriend(friendId, () => setFriendId(""));
@@ -123,6 +123,7 @@ export function FriendsPanel({
             </label>
             <input
               id="friend-id"
+              className="max-[640px]:min-h-12 max-[640px]:text-base"
               type="text"
               value={friendId}
               autoComplete="off"
@@ -136,24 +137,32 @@ export function FriendsPanel({
                 vm.clearNotice();
               }}
             />
-            <Button disabled={vm.busy}>Enviar pedido</Button>
+            <Button
+              disabled={vm.busy}
+              className="max-[640px]:min-h-12 max-[640px]:w-full"
+            >
+              Enviar pedido
+            </Button>
           </form>
         </section>
 
         <section className="server-action min-w-0">
           <h3>
-            <Users className="text-[#b8beff]" size={19} />
+            <Users className="text-[#b8beff]" size={19} aria-hidden="true" />
             Encontrar alguém
           </h3>
           <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
             Procure pelo nome de usuário ou apelido para enviar um pedido.
           </p>
-          <label className="grid gap-1 text-sm font-semibold" htmlFor="friend-search">
+          <label
+            className="grid gap-1 text-sm font-semibold"
+            htmlFor="friend-search"
+          >
             Nome de usuário ou apelido
           </label>
           <input
             id="friend-search"
-            className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-ink"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-ink max-[640px]:min-h-12 max-[640px]:text-base"
             type="search"
             autoComplete="off"
             value={vm.searchFriends.value}
@@ -163,7 +172,11 @@ export function FriendsPanel({
             }}
             placeholder="Digite pelo menos 2 caracteres"
           />
-          <p className="mb-0 mt-2 text-sm text-muted" role="status" aria-live="polite">
+          <p
+            className="mb-0 mt-2 text-sm text-muted"
+            role="status"
+            aria-live="polite"
+          >
             {vm.searchFriends.loading
               ? "Procurando…"
               : vm.searchFriends.error
@@ -184,7 +197,7 @@ export function FriendsPanel({
                 );
                 return (
                   <li
-                    className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-2.5"
+                    className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-2.5 max-[640px]:flex-wrap"
                     key={person.user_id}
                   >
                     <span className="min-w-0 flex-1">
@@ -192,10 +205,13 @@ export function FriendsPanel({
                         {person.nickname}
                       </strong>
                       {person.username && (
-                        <small className="text-muted">@{person.username}</small>
+                        <small className="block truncate text-muted">
+                          @{person.username}
+                        </small>
                       )}
                     </span>
                     <Button
+                      className="max-[640px]:min-h-12 max-[640px]:flex-1"
                       disabled={vm.busy || !!contact}
                       variant={contact ? "ghost" : "default"}
                       onClick={() => vm.requestFriend(person.user_id)}
@@ -239,11 +255,12 @@ export function FriendsPanel({
             {vm.incoming.map((contact) => (
               <article className="friend-row" key={contact.sender}>
                 <div className="friend-row-person">
-                  <strong>{vm.name(contact.sender)}</strong>
+                  <strong dir="auto">{vm.name(contact.sender)}</strong>
                   <small>ID · {contact.sender.slice(0, 8)}</small>
                 </div>
                 <div className="friend-row-actions">
                   <Button
+                    className="max-[640px]:min-h-12"
                     disabled={vm.busy}
                     onClick={() => vm.run("accept", "", contact.sender)}
                   >
@@ -251,6 +268,7 @@ export function FriendsPanel({
                   </Button>
                   <Button
                     variant="ghost"
+                    className="max-[640px]:min-h-12"
                     disabled={vm.busy}
                     onClick={() => setDeclining(contact.sender)}
                   >
@@ -277,11 +295,12 @@ export function FriendsPanel({
               return (
                 <article className="friend-row" key={contact.room}>
                   <div className="friend-row-person">
-                    <strong>{name}</strong>
+                    <strong dir="auto">{name}</strong>
                     <small>Amigo</small>
                   </div>
                   <Button
                     variant="ghost"
+                    className="max-[640px]:min-h-12"
                     aria-label={"Conversar com " + name}
                     onClick={() => {
                       vm.pick("dm");
@@ -309,7 +328,7 @@ export function FriendsPanel({
             {sent.map((contact) => (
               <article className="friend-row" key={contact.recipient}>
                 <div className="friend-row-person">
-                  <strong>{vm.name(contact.recipient)}</strong>
+                  <strong dir="auto">{vm.name(contact.recipient)}</strong>
                   <small>ID · {contact.recipient.slice(0, 8)}</small>
                 </div>
                 <span className="friend-pending">

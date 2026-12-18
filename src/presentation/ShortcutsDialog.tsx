@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Keyboard, X } from "lucide-react";
+import { SheetHandle, sheetClass, useSheetDrag } from "./community/sheet";
+import { cx } from "./ui";
 
 /**
  * Atalhos reais da interface. Cada linha daqui tem um tratador
@@ -52,13 +54,16 @@ function KeyCap({ children }: { children: string }) {
  * Botão discreto + diálogo nativo (`<dialog>` + `showModal`, mesmo
  * padrão de ChannelFinder/SettingsDialog) com os atalhos de teclado.
  * Abre com Ctrl+/ (ou Cmd+/ no macOS), fecha com Esc (nativo) e
- * devolve o foco a quem o abriu.
+ * devolve o foco a quem o abriu. No celular vira folha inferior
+ * (arrastar a alça, tocar fora ou Esc fecha), embora o acionador
+ * continue só no computador, onde há teclado físico.
  */
 export function ShortcutsDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const drag = useSheetDrag(() => dialog.current?.close());
 
   function open() {
     const element = dialog.current;
@@ -88,7 +93,7 @@ export function ShortcutsDialog() {
       <button
         ref={trigger}
         type="button"
-        className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[800px]:hidden"
+        className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted motion-safe:transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[800px]:hidden"
         title="Atalhos de teclado (Ctrl+/)"
         aria-label="Atalhos de teclado"
         aria-haspopup="dialog"
@@ -100,8 +105,13 @@ export function ShortcutsDialog() {
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="shortcuts-dialog fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[min(480px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface-raised p-0 text-ink shadow-[0_20px_70px_#000000b3] backdrop:bg-black/60"
+        data-sheet
+        className={cx(
+          "shortcuts-dialog fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[min(480px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised p-0 text-ink shadow-[0_20px_70px_#000000b3] backdrop:bg-black/60 open:flex",
+          sheetClass,
+        )}
         onClose={() => {
+          if (dialog.current) dialog.current.style.transform = "";
           // Esc e o botão de fechar devolvem o foco ao acionador,
           // se o foco tiver ficado órfão no corpo da página.
           if (document.activeElement === document.body) {
@@ -114,14 +124,15 @@ export function ShortcutsDialog() {
           if (event.target === dialog.current) dialog.current?.close();
         }}
       >
-        <header className="sticky top-0 flex items-center justify-between gap-4 border-b border-line bg-surface-raised px-5 py-3">
+        <SheetHandle drag={drag} />
+        <header className="flex flex-none items-center justify-between gap-3 border-b border-line bg-surface-raised px-5 py-3 max-[640px]:px-4 max-[640px]:pt-1">
           <h2 id={titleId} className="text-base font-bold">
             Atalhos de teclado
           </h2>
           <button
             ref={closeButton}
             type="button"
-            className="grid min-h-11 min-w-11 place-items-center rounded-xl text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+            className="grid min-h-11 min-w-11 flex-none place-items-center rounded-xl text-muted motion-safe:transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[640px]:min-h-12 max-[640px]:min-w-12"
             aria-label="Fechar atalhos"
             title="Fechar (Esc)"
             onClick={() => dialog.current?.close()}
@@ -129,20 +140,29 @@ export function ShortcutsDialog() {
             <X size={20} aria-hidden="true" />
           </button>
         </header>
-        <div className="px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-[640px]:px-4 max-[640px]:pb-[max(16px,env(safe-area-inset-bottom))]">
           {SHORTCUT_GROUPS.map((group) => (
-            <section key={group.title} aria-label={group.title} className="mb-5 last:mb-1">
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-faint">
+            <section
+              key={group.title}
+              aria-label={group.title}
+              className="mb-5 last:mb-1"
+            >
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-quiet">
                 {group.title}
               </h3>
               <ul className="divide-y divide-line/60">
                 {group.items.map((item) => (
                   <li
                     key={item.label}
-                    className="flex min-h-11 items-center justify-between gap-4 py-1.5"
+                    className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 max-[640px]:min-h-12"
                   >
-                    <span className="text-sm text-muted">{item.label}</span>
-                    <span className="flex flex-none items-center gap-1" aria-hidden="true">
+                    <span className="min-w-0 flex-1 text-sm text-muted">
+                      {item.label}
+                    </span>
+                    <span
+                      className="flex flex-none items-center gap-1"
+                      aria-hidden="true"
+                    >
                       {item.keys.map((key, index) => (
                         <span key={key} className="flex items-center gap-1">
                           {index > 0 && (
@@ -152,17 +172,15 @@ export function ShortcutsDialog() {
                         </span>
                       ))}
                     </span>
-                    <span className="sr-only">
-                      {item.keys.join(" mais ")}
-                    </span>
+                    <span className="sr-only">{item.keys.join(" mais ")}</span>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          <p className="mt-4 text-xs leading-5 text-faint">
-            No macOS, use Cmd no lugar de Ctrl. Pressione Esc para fechar
-            este diálogo e voltar à conversa.
+          <p className="mt-4 text-[13px] leading-5 text-quiet">
+            No macOS, use Cmd no lugar de Ctrl. Pressione Esc para fechar este
+            diálogo e voltar à conversa.
           </p>
         </div>
       </dialog>

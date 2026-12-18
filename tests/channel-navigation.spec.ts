@@ -37,7 +37,7 @@ test("busca canal pelo teclado, escreve em várias linhas e agrupa mensagens", a
   await expect(editor).toBeVisible();
   await page.keyboard.press("Control+k");
   const finder = page.getByRole("dialog", { name: "Buscar canal" });
-  await finder.getByRole("textbox").fill("jog");
+  await finder.getByRole("searchbox").fill("jog");
   await page.keyboard.press("Enter");
   await expect(page.getByPlaceholder("Escreva em #jogos")).toBeFocused();
   await editor.fill("linha 1");

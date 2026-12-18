@@ -317,4 +317,73 @@
     padding-inline: 8px;
   }
 }
+
+/* Celular (360–430px): folha inferior, amigos e convite com uma mão.
+   A geometria da folha vive nos utilitários dos diálogos; aqui ficam as
+   listas e formulários que usam classes legadas. */
+@media (max-width: 640px) {
+  .community-dialog .dialog-heading h2 {
+    font-size: var(--font-size-lg);
+    line-height: 1.3;
+  }
+  .community-dialog [role="tablist"] {
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+  .friends-panel .pass-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .friends-panel .pass-actions button {
+    flex: 1 1 0;
+    min-height: 48px;
+  }
+  .friends-panel .pass-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .friends-panel .pass-body bdi {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .friends-panel .friend-form .app-button {
+    min-width: 0;
+    width: 100%;
+  }
+  .friends-panel .friend-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: 12px;
+  }
+  .friends-panel .friend-row-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
+  }
+  .friends-panel .friend-row-actions .app-button,
+  .friends-panel .friend-row > .app-button {
+    min-height: 48px;
+    width: 100%;
+  }
+  .friends-panel .friend-pending {
+    min-height: 32px;
+  }
+  .community-dialog .channel-kind-option {
+    min-height: 56px;
+  }
+  .community-dialog .server-intent-option {
+    min-height: 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-handle {
+    cursor: default;
+  }
+}
+
 }

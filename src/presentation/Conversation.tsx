@@ -24,6 +24,7 @@ import {
   Globe,
   LoaderCircle,
   Pencil,
+  ChevronLeft,
 } from "lucide-react";
 import { Social, Avatar } from "./Social";
 import { useChat } from "./useChat";
@@ -37,6 +38,7 @@ import { Music } from "./Music";
 import { Landscape } from "./Landscape";
 import { callsEnabled } from "./features";
 import { Composer } from "./Composer";
+import { MobileNavigationContext } from "./Community";
 import { SkeletonChat } from "./loading/SkeletonChat";
 import { MessageText, firstMessageLink, linkHost } from "./messageText";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -85,6 +87,8 @@ export function Conversation({
   composerRef,
   onInvite,
   onCreateChannel,
+  navigationOpen = false,
+  onOpenNavigation,
 }: {
   title: string;
   nickname: string;
@@ -98,12 +102,17 @@ export function Conversation({
   composerRef?: RefObject<HTMLTextAreaElement | null>;
   onInvite?: () => void;
   onCreateChannel?: () => void;
+  navigationOpen?: boolean;
+  onOpenNavigation?: (trigger: HTMLElement | null) => void;
 }) {
   const { query, text, edit, send, submit, change, remove, upload, download } =
     useChat(user, room);
   const music = useMusicQueue(user, room);
   const [panel, setPanel] = useState<"members" | null>(null);
   const { profiles, calling, start } = useContext(Social);
+  const mobileNav = useContext(MobileNavigationContext);
+  const openNavigation = onOpenNavigation ?? mobileNav?.openNavigation;
+  const navOpen = navigationOpen || (mobileNav?.open ?? false);
   const showMembers = panel === "members";
   const [copied, setCopied] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
@@ -163,7 +172,10 @@ export function Conversation({
       const at = new Date(m.created).getTime();
       const start = new Date();
       start.setHours(0, 0, 0, 0);
-      const limit = dateFilter === "today" ? start.getTime() : start.getTime() - 6 * 86400000;
+      const limit =
+        dateFilter === "today"
+          ? start.getTime()
+          : start.getTime() - 6 * 86400000;
       if (at < limit) return false;
     }
     return true;
@@ -236,21 +248,47 @@ export function Conversation({
   }
 
   return (
-    <section className="conversation flex min-w-0 min-h-0 flex-1 flex-col" aria-labelledby={`channel-${room}`}>
+    <section
+      className="conversation flex min-w-0 min-h-0 flex-1 flex-col"
+      aria-labelledby={`channel-${room}`}
+    >
       {/* Anúncios para leitores de tela: mensagens novas e cópia. */}
-      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      <p
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {copied ? "Mensagem copiada." : announcement}
       </p>
-      <header className="conversation-head relative z-[2] flex min-h-[57px] flex-none items-center justify-between gap-3 border-b border-line bg-surface/60 px-4 backdrop-blur max-[800px]:gap-1 max-[800px]:px-2">
-        <div className="channel-heading flex min-w-0 items-center gap-2.5">
-          <span className="grid size-9 flex-none place-items-center rounded-xl bg-hover text-quiet max-[800px]:size-8">
+      <header className="conversation-head relative z-[2] flex min-h-[57px] flex-none items-center justify-between gap-3 border-b border-line bg-surface/60 px-4 backdrop-blur max-[800px]:min-h-14 max-[800px]:gap-1 max-[800px]:px-1.5">
+        <div className="channel-heading flex min-w-0 flex-1 items-center gap-2.5 max-[800px]:gap-1">
+          {openNavigation && (
+            <button
+              type="button"
+              className={`nav-open-button -ml-0.5 grid size-12 flex-none place-items-center rounded-xl text-ink transition-colors hover:bg-hover active:bg-hover min-[801px]:hidden ${FOCUS_RING}`}
+              aria-label="Voltar para a lista de canais"
+              title="Canais"
+              aria-expanded={navOpen}
+              aria-controls="navegacao-comunidade"
+              aria-haspopup="dialog"
+              onClick={(event) => openNavigation(event.currentTarget)}
+            >
+              <ChevronLeft size={26} aria-hidden="true" />
+            </button>
+          )}
+          <span className="grid size-9 flex-none place-items-center rounded-xl bg-hover text-quiet max-[800px]:hidden">
             <ChannelIcon size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h1 id={`channel-${room}`} className="truncate text-base font-bold leading-5 text-ink">
+            <h1
+              id={`channel-${room}`}
+              className="truncate text-base font-bold leading-5 text-ink"
+              title={title}
+            >
               {title}
             </h1>
-            <p className="truncate text-xs leading-4 text-faint max-[800px]:hidden">
+            <p className="truncate text-xs leading-4 text-faint">
               {direct
                 ? "Conversa direta"
                 : members.length === 1
@@ -259,7 +297,12 @@ export function Conversation({
             </p>
           </div>
         </div>
-        <div className="conversation-actions flex flex-none items-center gap-0.5" ref={actions} role="group" aria-label="Ações da conversa">
+        <div
+          className="conversation-actions flex flex-none items-center gap-0.5"
+          ref={actions}
+          role="group"
+          aria-label="Ações da conversa"
+        >
           {user !== "local" && callsEnabled && (
             <Button
               variant="ghost"
@@ -307,7 +350,7 @@ export function Conversation({
             <span className="sr-only">Buscar nas mensagens carregadas</span>
             <input
               ref={searchInput}
-              className={`min-h-11 w-32 min-w-0 rounded-xl border border-white/10 bg-input pl-3 pr-9 text-sm text-ink transition-[width,border-color] duration-200 placeholder:text-faint focus:w-52 focus:border-cyan/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[800px]:w-24 max-[800px]:focus:w-36`}
+              className={`min-h-11 w-32 min-w-0 rounded-xl border border-white/10 bg-input pl-3 pr-9 text-sm text-ink transition-[width,border-color] duration-200 placeholder:text-faint focus:w-52 focus:border-cyan/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan max-[800px]:min-h-12 max-[800px]:w-12 max-[800px]:pl-2 max-[800px]:text-base max-[800px]:placeholder:text-transparent max-[800px]:focus:w-full max-[800px]:focus:pl-3 max-[800px]:focus:placeholder:text-faint`}
               type="search"
               aria-keyshortcuts="Control+Shift+f Meta+Shift+f"
               title="Buscar nas mensagens (Ctrl+Shift+F)"
@@ -334,18 +377,22 @@ export function Conversation({
       <div className="chat-body relative flex min-w-0 min-h-0 flex-1">
         <div className="chat-stream flex min-w-0 min-h-0 flex-1 flex-col">
           {filtering && (
-            <div className="search-summary flex flex-wrap items-center gap-2 border-b border-line/60 bg-sidebar px-4 py-2 text-sm text-muted max-[800px]:px-2" role="search" aria-label="Filtros da busca">
+            <div
+              className="search-summary flex flex-wrap items-center gap-2 border-b border-line/60 bg-sidebar px-4 py-2 text-sm text-muted max-[800px]:px-2"
+              role="search"
+              aria-label="Filtros da busca"
+            >
               <span role="status" aria-live="polite" className="font-medium">
                 {visible?.length === 1
                   ? "1 resultado"
                   : (visible?.length ?? 0) + " resultados"}{" "}
                 nas mensagens carregadas
               </span>
-              <label className="flex items-center gap-1.5">
+              <label className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
                 <span className="sr-only">Filtrar por autor</span>
                 <select
                   aria-label="Filtrar por autor"
-                  className={`min-h-11 rounded-xl border border-white/10 bg-input px-2.5 text-sm text-ink ${FOCUS_RING}`}
+                  className={`min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/10 bg-input px-2.5 text-sm text-ink max-[800px]:min-h-12 max-[800px]:text-base ${FOCUS_RING}`}
                   value={authorFilter}
                   onChange={(e) => setAuthorFilter(e.target.value)}
                 >
@@ -357,13 +404,15 @@ export function Conversation({
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-1.5">
+              <label className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
                 <span className="sr-only">Filtrar por data</span>
                 <select
                   aria-label="Filtrar por data"
-                  className={`min-h-11 rounded-xl border border-white/10 bg-input px-2.5 text-sm text-ink ${FOCUS_RING}`}
+                  className={`min-h-11 w-full min-w-0 max-w-full rounded-xl border border-white/10 bg-input px-2.5 text-sm text-ink max-[800px]:min-h-12 max-[800px]:text-base ${FOCUS_RING}`}
                   value={dateFilter}
-                  onChange={(e) => setDateFilter(e.target.value as typeof dateFilter)}
+                  onChange={(e) =>
+                    setDateFilter(e.target.value as typeof dateFilter)
+                  }
                 >
                   <option value="all">Qualquer data</option>
                   <option value="today">Hoje</option>
@@ -383,78 +432,89 @@ export function Conversation({
           )}
           <div
             ref={feed}
-            className="feed flex min-w-0 min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-1 pb-6 pt-4 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan"
+            className="feed flex min-w-0 min-h-0 flex-1 flex-col gap-0 overflow-x-clip overflow-y-auto overscroll-contain px-1 pb-6 pt-4 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan max-[800px]:px-0 max-[800px]:pb-3 max-[800px]:[scrollbar-gutter:auto]"
             role="log"
             aria-label={`Mensagens em ${title}`}
             aria-busy={query.isPending}
             tabIndex={0}
             onScroll={handleScroll}
           >
-              {query.isPending ? (
-                <>
-                  <p className="sr-only" role="status">
-                    Carregando conversas…
+            {query.isPending ? (
+              <>
+                <p className="sr-only" role="status">
+                  Carregando conversas…
+                </p>
+                <div aria-hidden="true" className="px-3">
+                  <SkeletonChat count={5} />
+                </div>
+              </>
+            ) : query.isError ? (
+              <div
+                role="alert"
+                className="mx-4 my-6 flex flex-col items-center gap-3 rounded-2xl border border-red-400/40 bg-red-400/10 px-6 py-8 text-center"
+              >
+                <CircleAlert
+                  size={32}
+                  className="text-red-300"
+                  aria-hidden="true"
+                />
+                <div>
+                  <h2 className="text-base font-bold text-ink">
+                    Não foi possível carregar as mensagens
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Confira sua conexão e tente de novo.
                   </p>
-                  <div aria-hidden="true" className="px-3">
-                    <SkeletonChat count={5} />
-                  </div>
-                </>
-              ) : query.isError ? (
-                <div
-                  role="alert"
-                  className="mx-4 my-6 flex flex-col items-center gap-3 rounded-2xl border border-red-400/40 bg-red-400/10 px-6 py-8 text-center"
+                </div>
+                <Button
+                  className={`min-h-11 rounded-xl px-5 ${FOCUS_RING}`}
+                  onClick={() => query.refetch()}
+                  disabled={query.isFetching}
                 >
-                  <CircleAlert size={32} className="text-red-300" aria-hidden="true" />
-                  <div>
-                    <h2 className="text-base font-bold text-ink">
-                      Não foi possível carregar as mensagens
-                    </h2>
-                    <p className="mt-1 text-sm text-muted">
-                      Confira sua conexão e tente de novo.
-                    </p>
-                  </div>
-                  <Button
-                    className={`min-h-11 rounded-xl px-5 ${FOCUS_RING}`}
-                    onClick={() => query.refetch()}
-                    disabled={query.isFetching}
-                  >
-                    {query.isFetching ? (
-                      <>
-                        <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-                        Tentando…
-                      </>
-                    ) : (
-                      "Tentar novamente"
-                    )}
-                  </Button>
-                </div>
-              ) : null}
-              {query.isSuccess && filtering && visible?.length === 0 && (
-                <div className="mx-4 my-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-10 text-center">
-                  <span className="grid size-12 place-items-center rounded-full bg-hover text-quiet">
-                    <Search size={22} aria-hidden="true" />
-                  </span>
-                  <p role="status" className="text-sm font-medium text-muted">
-                    Nenhuma mensagem encontrada.
-                  </p>
-                  <p className="text-sm text-faint">
-                    Tente outro termo ou limpe os filtros de autor e data.
-                  </p>
-                  <Button
-                    variant="ghost"
-                    className={`min-h-11 rounded-xl px-4 ${FOCUS_RING}`}
-                    onClick={clearFilters}
-                  >
-                    Limpar busca e filtros
-                  </Button>
-                </div>
-              )}
-              {query.isSuccess && !filtering && query.data && query.data.length < 100 && (
+                  {query.isFetching ? (
+                    <>
+                      <LoaderCircle
+                        size={18}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                      Tentando…
+                    </>
+                  ) : (
+                    "Tentar novamente"
+                  )}
+                </Button>
+              </div>
+            ) : null}
+            {query.isSuccess && filtering && visible?.length === 0 && (
+              <div className="mx-4 my-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line px-6 py-10 text-center">
+                <span className="grid size-12 place-items-center rounded-full bg-hover text-quiet">
+                  <Search size={22} aria-hidden="true" />
+                </span>
+                <p role="status" className="text-sm font-medium text-muted">
+                  Nenhuma mensagem encontrada.
+                </p>
+                <p className="text-sm text-faint">
+                  Tente outro termo ou limpe os filtros de autor e data.
+                </p>
+                <Button
+                  variant="ghost"
+                  className={`min-h-11 rounded-xl px-4 ${FOCUS_RING}`}
+                  onClick={clearFilters}
+                >
+                  Limpar busca e filtros
+                </Button>
+              </div>
+            )}
+            {query.isSuccess &&
+              !filtering &&
+              query.data &&
+              query.data.length < 100 && (
                 <div
-                  className={`welcome mx-3 mb-4 rounded-3xl border border-line/60 bg-[linear-gradient(160deg,#22242e,var(--color-surface))] px-6 text-center sm:mx-4 ${query.data.length ? "py-10" : "empty-channel py-6"}`}
+                  className={`welcome mx-3 mb-4 max-w-full rounded-3xl border border-line/60 bg-[linear-gradient(160deg,#22242e,var(--color-surface))] px-6 text-center max-[800px]:mx-2 max-[800px]:px-4 sm:mx-4 ${query.data.length ? "py-10 max-[800px]:py-6" : "empty-channel py-6"}`}
                 >
                   {query.data.length === 0 ? (
-                    <Landscape className="max-w-[360px]" />
+                    <Landscape className="max-w-full min-[801px]:max-w-[360px]" />
                   ) : (
                     <span className="intro-symbol mx-auto grid size-16 place-items-center rounded-full bg-hover text-cyan">
                       <ChannelIcon size={32} aria-hidden="true" />
@@ -468,30 +528,65 @@ export function Conversation({
                       ? "Este é o início da sua conversa com " + title + "."
                       : "Este é o início do canal #" + title + "."}
                   </p>
-                  {query.data.length === 0 && !direct && (onInvite || onCreateChannel) && (
-                    <ol className="mx-auto mt-6 grid max-w-2xl gap-3 text-left sm:grid-cols-3" aria-label="Primeiros passos">
-                      <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
-                        <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan">1</span>
-                        <span className="text-sm font-medium text-ink">Convide pessoas para a comunidade</span>
-                        {onInvite && (
-                          <Button className={`mt-auto min-h-11 rounded-xl ${FOCUS_RING}`} onClick={onInvite}>Convidar</Button>
-                        )}
-                      </li>
-                      <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
-                        <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan">2</span>
-                        <span className="text-sm font-medium text-ink">Crie canais para cada assunto</span>
-                        {onCreateChannel && (
-                          <Button variant="ghost" className={`mt-auto min-h-11 rounded-xl ${FOCUS_RING}`} onClick={onCreateChannel}>
-                            Novo canal
-                          </Button>
-                        )}
-                      </li>
-                      <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
-                        <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan">3</span>
-                        <span className="text-sm font-medium text-ink">Envie a primeira mensagem aqui embaixo</span>
-                      </li>
-                    </ol>
-                  )}
+                  {query.data.length === 0 &&
+                    !direct &&
+                    (onInvite || onCreateChannel) && (
+                      <ol
+                        className="mx-auto mt-6 grid max-w-2xl gap-3 text-left sm:grid-cols-3"
+                        aria-label="Primeiros passos"
+                      >
+                        <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
+                          <span
+                            aria-hidden="true"
+                            className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan"
+                          >
+                            1
+                          </span>
+                          <span className="text-sm font-medium text-ink">
+                            Convide pessoas para a comunidade
+                          </span>
+                          {onInvite && (
+                            <Button
+                              className={`mt-auto min-h-11 rounded-xl ${FOCUS_RING}`}
+                              onClick={onInvite}
+                            >
+                              Convidar
+                            </Button>
+                          )}
+                        </li>
+                        <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
+                          <span
+                            aria-hidden="true"
+                            className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan"
+                          >
+                            2
+                          </span>
+                          <span className="text-sm font-medium text-ink">
+                            Crie canais para cada assunto
+                          </span>
+                          {onCreateChannel && (
+                            <Button
+                              variant="ghost"
+                              className={`mt-auto min-h-11 rounded-xl ${FOCUS_RING}`}
+                              onClick={onCreateChannel}
+                            >
+                              Novo canal
+                            </Button>
+                          )}
+                        </li>
+                        <li className="onboarding-step flex flex-col gap-2 rounded-2xl border border-line/70 bg-surface/70 p-4">
+                          <span
+                            aria-hidden="true"
+                            className="grid size-7 place-items-center rounded-full bg-cyan/15 text-sm font-bold text-cyan"
+                          >
+                            3
+                          </span>
+                          <span className="text-sm font-medium text-ink">
+                            Envie a primeira mensagem aqui embaixo
+                          </span>
+                        </li>
+                      </ol>
+                    )}
                   {query.data.length === 0 && (
                     <>
                       <h3 className="mt-7 text-sm font-bold uppercase tracking-wider text-faint">
@@ -534,7 +629,8 @@ export function Conversation({
                   )}
                 </div>
               )}
-              {query.isSuccess && visible?.map((m, i) => {
+            {query.isSuccess &&
+              visible?.map((m, i) => {
                 const previous = visible[i - 1];
                 const date = new Date(m.created);
                 const newDay =
@@ -572,15 +668,21 @@ export function Conversation({
                   <Fragment key={m.id}>
                     {newDay && (
                       <div
-                        className="day-divider mx-4 mb-1 mt-6 flex items-center gap-3 first:mt-0"
+                        className="day-divider mx-4 mb-1 mt-6 flex items-center gap-3 first:mt-0 max-[800px]:mx-2 max-[800px]:gap-2"
                         role="separator"
                         aria-label={dayDividerDate}
                       >
-                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
-                        <span className="rounded-full border border-line/70 bg-surface px-3 py-1 text-xs font-semibold capitalize text-quiet">
+                        <span
+                          aria-hidden="true"
+                          className="h-px min-w-3 flex-1 bg-line"
+                        />
+                        <span className="max-w-[calc(100%-2rem)] rounded-full border border-line/70 bg-surface px-3 py-1 text-center text-xs font-semibold capitalize text-quiet">
                           {dayDividerDate}
                         </span>
-                        <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                        <span
+                          aria-hidden="true"
+                          className="h-px min-w-3 flex-1 bg-line"
+                        />
                       </div>
                     )}
                     <article
@@ -604,12 +706,21 @@ export function Conversation({
                         </span>
                       )}
                       <div className="message-content min-w-0 flex-1 break-words">
-                        <div className={grouped ? "sr-only" : "message-meta flex flex-wrap items-baseline gap-x-2"}>
+                        <div
+                          className={
+                            grouped
+                              ? "sr-only"
+                              : "message-meta flex flex-wrap items-baseline gap-x-2"
+                          }
+                        >
                           <strong className="message-author text-[15px] font-semibold leading-5">
                             {authorName(m.author)}
                           </strong>
                           {!grouped && (
-                            <time dateTime={m.created} className="text-xs tabular-nums text-faint">
+                            <time
+                              dateTime={m.created}
+                              className="text-xs tabular-nums text-faint"
+                            >
                               {time}
                             </time>
                           )}
@@ -617,7 +728,7 @@ export function Conversation({
                         <div
                           role="group"
                           aria-label="Ações da mensagem"
-                          className="message-tools absolute right-4 top-[-18px] z-10 flex max-w-[calc(100vw-2rem)] flex-wrap justify-end rounded-xl border border-line bg-surface-raised p-0.5 opacity-0 shadow-[0_10px_30px_#00000066] transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:float-right [@media(hover:none)]:ml-1.5 [@media(hover:none)]:border-0 [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none"
+                          className="message-tools absolute right-4 top-[-18px] z-10 flex max-w-[calc(100vw-2rem)] flex-wrap justify-end rounded-xl border border-line bg-surface-raised p-0.5 opacity-0 shadow-[0_10px_30px_#00000066] transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:border-0 [@media(hover:none)]:bg-transparent [@media(hover:none)]:opacity-100 [@media(hover:none)]:shadow-none"
                         >
                           <button
                             type="button"
@@ -645,7 +756,9 @@ export function Conversation({
                               className={`${TOOL_BUTTON} ${m.reactions?.[user] === emoji ? "bg-cyan/15" : ""}`}
                               aria-label={"Reagir " + emoji}
                               aria-pressed={m.reactions?.[user] === emoji}
-                              onClick={() => change.mutate({ mid: m.id, emoji })}
+                              onClick={() =>
+                                change.mutate({ mid: m.id, emoji })
+                              }
                             >
                               <span aria-hidden="true">{emoji}</span>
                             </button>
@@ -685,9 +798,7 @@ export function Conversation({
                             }
                             onClick={async () => {
                               try {
-                                await navigator.clipboard.writeText(
-                                  m.body,
-                                );
+                                await navigator.clipboard.writeText(m.body);
                                 setCopied(m.id);
                                 setCopyFailed(false);
                               } catch {
@@ -696,7 +807,11 @@ export function Conversation({
                             }}
                           >
                             {copied === m.id ? (
-                              <Check size={16} className="text-emerald-400" aria-hidden="true" />
+                              <Check
+                                size={16}
+                                className="text-emerald-400"
+                                aria-hidden="true"
+                              />
                             ) : (
                               <Copy size={16} aria-hidden="true" />
                             )}
@@ -736,7 +851,7 @@ export function Conversation({
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`Abrir link de ${previewHost} em nova aba`}
-                            className={`mt-2 flex max-w-md items-center gap-3 rounded-xl border border-line border-l-4 border-l-cyan bg-surface px-3.5 py-3 transition-colors hover:bg-hover ${FOCUS_RING}`}
+                            className={`mt-2 flex max-w-md items-center gap-3 max-[800px]:max-w-full rounded-xl border border-line border-l-4 border-l-cyan bg-surface px-3.5 py-3 transition-colors hover:bg-hover ${FOCUS_RING}`}
                           >
                             <span className="grid size-10 flex-none place-items-center rounded-lg bg-hover text-cyan">
                               <Globe size={19} aria-hidden="true" />
@@ -764,14 +879,18 @@ export function Conversation({
                           />
                         ))}
                         {reactionCounts.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Reações">
+                          <div
+                            className="mt-1.5 flex flex-wrap gap-1.5"
+                            role="group"
+                            aria-label="Reações"
+                          >
                             {reactionCounts.map(({ emoji, count }) => {
                               const mine = m.reactions?.[user] === emoji;
                               return (
                                 <button
                                   key={emoji}
                                   type="button"
-                                  className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm tabular-nums transition-colors ${FOCUS_RING} ${
+                                  className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-3 text-sm tabular-nums transition-colors max-[800px]:min-h-12 ${FOCUS_RING} ${
                                     mine
                                       ? "border-cyan/70 bg-cyan/15 font-semibold text-ink"
                                       : "border-line bg-surface text-muted hover:border-cyan/40 hover:bg-hover"
@@ -790,17 +909,24 @@ export function Conversation({
                           </div>
                         )}
                         {change.isError && change.variables.mid === m.id && (
-                          <small role="alert" className="mt-1 block text-sm text-red-300">
+                          <small
+                            role="alert"
+                            className="mt-1 block text-sm text-red-300"
+                          >
                             Falha ao alterar mensagem.
                           </small>
                         )}
                         {m.attachments && m.attachments.length > 0 && (
-                          <ul className="mt-2 flex max-w-md flex-col gap-2" aria-label="Anexos">
+                          <ul
+                            className="mt-2 flex max-w-md flex-col gap-2 max-[800px]:max-w-full"
+                            aria-label="Anexos"
+                          >
                             {m.attachments.map((file) => {
                               const Icon = attachmentIcon(file.filename);
                               const downloading =
                                 download.isPending &&
-                                download.variables?.object_key === file.object_key;
+                                download.variables?.object_key ===
+                                  file.object_key;
                               return (
                                 <li key={file.object_key}>
                                   <button
@@ -819,13 +945,23 @@ export function Conversation({
                                         {file.filename}
                                       </span>
                                       <span className="block text-xs text-faint">
-                                        {downloading ? "Baixando…" : "Clique para baixar"}
+                                        {downloading
+                                          ? "Baixando…"
+                                          : "Clique para baixar"}
                                       </span>
                                     </span>
                                     {downloading ? (
-                                      <LoaderCircle size={18} className="flex-none animate-spin text-quiet" aria-hidden="true" />
+                                      <LoaderCircle
+                                        size={18}
+                                        className="flex-none animate-spin text-quiet"
+                                        aria-hidden="true"
+                                      />
                                     ) : (
-                                      <FileDown size={18} className="flex-none text-quiet" aria-hidden="true" />
+                                      <FileDown
+                                        size={18}
+                                        className="flex-none text-quiet"
+                                        aria-hidden="true"
+                                      />
                                     )}
                                   </button>
                                 </li>
@@ -840,13 +976,19 @@ export function Conversation({
               })}
           </div>
           {copyFailed && (
-            <p role="alert" className="send-state mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200">
+            <p
+              role="alert"
+              className="send-state mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200"
+            >
               <CircleAlert size={17} className="flex-none" aria-hidden="true" />
               Não foi possível copiar. Selecione o texto da mensagem.
             </p>
           )}
           {remove.isError && (
-            <p role="alert" className="send-state mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200">
+            <p
+              role="alert"
+              className="send-state mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200"
+            >
               <CircleAlert size={17} className="flex-none" aria-hidden="true" />
               Não foi possível excluir a mensagem.
             </p>
@@ -862,17 +1004,30 @@ export function Conversation({
             </button>
           )}
           {send.isPaused ? (
-            <p className="send-state mx-4 mb-2 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2.5 text-sm text-amber-200" role="status">
+            <p
+              className="send-state mx-4 mb-2 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-2.5 text-sm text-amber-200"
+              role="status"
+            >
               Aguardando conexão para enviar. Mantenha esta aba aberta.
             </p>
           ) : send.isPending ? (
-            <p className="send-status mx-4 mb-2 flex items-center gap-2 px-1 text-sm text-quiet" role="status">
-              <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+            <p
+              className="send-status mx-4 mb-2 flex items-center gap-2 px-1 text-sm text-quiet"
+              role="status"
+            >
+              <LoaderCircle
+                size={15}
+                className="animate-spin"
+                aria-hidden="true"
+              />
               Enviando mensagem…
             </p>
           ) : null}
           {send.isError && (
-            <p className="send-state send-state--error mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200" role="alert">
+            <p
+              className="send-state send-state--error mx-4 mb-2 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-2.5 text-sm text-red-200"
+              role="alert"
+            >
               <CircleAlert size={17} className="flex-none" aria-hidden="true" />
               Envio não confirmado. Revise sua conexão e tente enviar novamente.
             </p>
@@ -887,7 +1042,11 @@ export function Conversation({
               role={upload.isError || download.isError ? "alert" : "status"}
             >
               {upload.isError || download.isError ? (
-                <CircleAlert size={17} className="flex-none" aria-hidden="true" />
+                <CircleAlert
+                  size={17}
+                  className="flex-none"
+                  aria-hidden="true"
+                />
               ) : (
                 <Check size={17} className="flex-none" aria-hidden="true" />
               )}
@@ -911,71 +1070,90 @@ export function Conversation({
           />
         </div>
         {showMembers && !direct && (
-          <aside
-            className="member-list flex w-60 flex-none flex-col overflow-y-auto overscroll-contain border-l border-line bg-sidebar/70 p-3 max-[800px]:absolute max-[800px]:inset-y-0 max-[800px]:right-0 max-[800px]:z-20 max-[800px]:w-[min(280px,85vw)] max-[800px]:bg-sidebar max-[800px]:shadow-[-16px_0_40px_#00000066]"
-            aria-label={`Membros do canal ${title}`}
-          >
-            <header className="flex items-center justify-between gap-2">
-              <div className="member-heading-copy flex items-center gap-2">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-ink">Membros</h2>
-                <span className="member-count rounded-full bg-hover px-2 py-0.5 text-xs font-semibold tabular-nums text-quiet">
-                  {members.length}
-                </span>
-              </div>
-              <button
-                type="button"
-                className={`grid min-h-11 min-w-11 place-items-center rounded-xl text-quiet transition-colors hover:bg-hover hover:text-ink ${FOCUS_RING}`}
-                aria-label="Fechar membros"
-                title="Fechar membros (Esc)"
-                onClick={() => {
-                  setPanel(null);
-                  actions.current
-                    ?.querySelector<HTMLButtonElement>("[aria-pressed]")
-                    ?.focus();
-                }}
-              >
-                <X size={17} aria-hidden="true" />
-              </button>
-            </header>
-            <p className="member-caption mt-1 text-xs text-faint">
-              Pessoas neste canal
-            </p>
-            {members.length === 0 ? (
-              <p role="status" className="mt-6 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-                Nenhum membro por aqui ainda.
+          <>
+            <button
+              type="button"
+              className="member-backdrop absolute inset-0 z-10 bg-black/50 min-[801px]:hidden"
+              aria-label="Fechar membros"
+              tabIndex={-1}
+              onClick={() => {
+                setPanel(null);
+                actions.current
+                  ?.querySelector<HTMLButtonElement>("[aria-pressed]")
+                  ?.focus();
+              }}
+            />
+            <aside
+              className="member-list flex w-60 flex-none flex-col overflow-y-auto overscroll-contain border-l border-line bg-sidebar/70 p-3 max-[800px]:absolute max-[800px]:inset-y-0 max-[800px]:right-0 max-[800px]:z-20 max-[800px]:w-[min(300px,88vw)] max-[800px]:bg-sidebar max-[800px]:pb-[max(12px,env(safe-area-inset-bottom))] max-[800px]:pr-[max(12px,env(safe-area-inset-right))] max-[800px]:shadow-[-16px_0_40px_#00000066]"
+              aria-label={`Membros do canal ${title}`}
+            >
+              <header className="flex items-center justify-between gap-2">
+                <div className="member-heading-copy flex items-center gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+                    Membros
+                  </h2>
+                  <span className="member-count rounded-full bg-hover px-2 py-0.5 text-xs font-semibold tabular-nums text-quiet">
+                    {members.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className={`grid min-h-11 min-w-11 place-items-center rounded-xl text-quiet transition-colors hover:bg-hover hover:text-ink ${FOCUS_RING}`}
+                  aria-label="Fechar membros"
+                  title="Fechar membros (Esc)"
+                  onClick={() => {
+                    setPanel(null);
+                    actions.current
+                      ?.querySelector<HTMLButtonElement>("[aria-pressed]")
+                      ?.focus();
+                  }}
+                >
+                  <X size={17} aria-hidden="true" />
+                </button>
+              </header>
+              <p className="member-caption mt-1 text-xs text-faint">
+                Pessoas neste canal
               </p>
-            ) : (
-              <ul className="mt-3 flex flex-col gap-0.5">
-                {members.map((m) => {
-                  const profile = profiles.find((p) => p.user_id === m.id);
-                  const presence = visiblePresence(profile, m.id);
-                  return (
-                    <li
-                      className="member-card flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-hover"
-                      key={m.id}
-                    >
-                      <span className="relative flex-none">
-                        <Avatar id={m.id} name={m.name} />
-                        <span
-                          aria-hidden="true"
-                          className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-sidebar ${PRESENCE_DOT[presence] ?? PRESENCE_DOT.Offline}`}
-                        />
-                      </span>
-                      <span className="member-identity min-w-0">
-                        <strong className="block truncate text-sm font-semibold text-ink">
-                          {m.name}
-                        </strong>
-                        <small className="block truncate text-xs text-faint">
-                          {m.id === user ? "Você · " : ""}
-                          {presence}
-                        </small>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </aside>
+              {members.length === 0 ? (
+                <p
+                  role="status"
+                  className="mt-6 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted"
+                >
+                  Nenhum membro por aqui ainda.
+                </p>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-0.5">
+                  {members.map((m) => {
+                    const profile = profiles.find((p) => p.user_id === m.id);
+                    const presence = visiblePresence(profile, m.id);
+                    return (
+                      <li
+                        className="member-card flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-hover"
+                        key={m.id}
+                      >
+                        <span className="relative flex-none">
+                          <Avatar id={m.id} name={m.name} />
+                          <span
+                            aria-hidden="true"
+                            className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-sidebar ${PRESENCE_DOT[presence] ?? PRESENCE_DOT.Offline}`}
+                          />
+                        </span>
+                        <span className="member-identity min-w-0">
+                          <strong className="block truncate text-sm font-semibold text-ink">
+                            {m.name}
+                          </strong>
+                          <small className="block truncate text-xs text-faint">
+                            {m.id === user ? "Você · " : ""}
+                            {presence}
+                          </small>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </aside>
+          </>
         )}
       </div>
     </section>

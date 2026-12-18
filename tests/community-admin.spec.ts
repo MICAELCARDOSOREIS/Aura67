@@ -27,7 +27,7 @@ test("cria comunidade e canal de voz e administra os dados", async ({
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Gerenciar comunidade" }).click();
-  const settings = page.getByRole("dialog");
+  const settings = page.getByRole("dialog", { name: /Configurações de Clube/ });
   await settings.getByRole("tab", { name: "Canais" }).click();
   await expect(settings.getByText("Encontros semanais")).toBeVisible();
   await settings.getByRole("tab", { name: "Visão geral" }).click();
@@ -38,8 +38,9 @@ test("cria comunidade e canal de voz e administra os dados", async ({
   ).toContainText("Clube atualizado");
 
   await settings.getByRole("tab", { name: "Zona de perigo" }).click();
-  page.once("dialog", (dialog) => dialog.accept());
   await settings.getByRole("button", { name: "Excluir comunidade" }).click();
+  const confirm = page.getByRole("dialog", { name: "Excluir esta comunidade?" });
+  await confirm.getByRole("button", { name: "Excluir", exact: true }).click();
   await expect(settings).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Servidor Clube atualizado" }),

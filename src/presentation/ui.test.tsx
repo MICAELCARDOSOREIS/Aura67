@@ -4,6 +4,7 @@ import { Hash, Users } from "lucide-react";
 import {
   Avatar,
   Badge,
+  BottomSheet,
   ConfirmDialog,
   EmptyState,
   ErrorState,
@@ -13,6 +14,8 @@ import {
   Notice,
   SectionHeader,
   SkeletonRows,
+  Spinner,
+  Toast,
   avatarInitials,
   avatarTone,
   cx,
@@ -66,9 +69,9 @@ describe("Avatar acessível", () => {
   it("expõe nome e presença, com ponto decorativo oculto", () => {
     const out = html(<Avatar name="Ana" status="Online" />);
     expect(out).toContain('role="img"');
-    expect(out).toContain('aria-label="Ana · Online"');
+    expect(out).toContain('aria-label="Ana · Disponível"');
     expect(out).toContain('data-presence="Online"');
-    expect(out).toContain('title="Online"');
+    expect(out).toContain('title="Ana · Disponível"');
     expect(out).toContain('aria-hidden="true"');
     expect(out).toContain(">A<");
   });
@@ -79,6 +82,9 @@ describe("Avatar acessível", () => {
     );
     expect(out).toContain('alt=""');
     expect(out).toContain('aria-label="Ana · Ausente"');
+    expect(html(<Avatar name="Ana" status="Offline" />)).toContain(
+      'aria-label="Ana · Desconectado"',
+    );
   });
 
   it("decorativo some da árvore de acessibilidade", () => {
@@ -104,6 +110,8 @@ describe("IconButton", () => {
     expect(out).toContain('aria-label="Fechar fila de música"');
     expect(out).toContain('title="Fechar fila de música"');
     expect(out).toContain("size-11");
+    expect(out).toContain("ui-icon-button");
+    expect(out).toContain('data-variant="ghost"');
     expect(out).toContain("focus-visible:outline-cyan");
     expect(out).toContain('type="button"');
   });
@@ -155,6 +163,14 @@ describe("Button", () => {
     );
   });
 
+  it("ocupado desabilita, marca aria-busy e mantém o rótulo", () => {
+    const out = html(<Button busy>Salvando…</Button>);
+    expect(out).toContain('aria-busy="true"');
+    expect(out).toContain('disabled=""');
+    expect(out).toContain("Salvando…");
+    expect(out).toContain('data-variant="default"');
+  });
+
   it("sem type explícito continua submit dentro de formulário", () => {
     expect(html(<Button>Buscar</Button>)).not.toContain('type="button"');
     expect(html(<Button type="button">Fechar</Button>)).toContain(
@@ -188,6 +204,16 @@ describe("Field associa rótulo, ajuda e erro ao controle", () => {
     expect(out).toContain('role="alert"');
     expect(out).toContain("ID inválido.");
     expect(out).not.toContain("Cole o ID.");
+  });
+
+  it("campo obrigatório é sinalizado no rótulo", () => {
+    const out = html(
+      <Field label="Nome do canal">
+        <Input id="canal" required />
+      </Field>,
+    );
+    expect(out).toContain("(obrigatório)");
+    expect(out).toContain("ui-field-control");
   });
 
   it("gera id quando o controle não tem um", () => {
@@ -273,6 +299,10 @@ describe("ConfirmDialog", () => {
     expect(out).toContain(">Cancelar<");
     expect(out).toContain(">Sair<");
     expect(out).toContain("app-button--danger");
+    // Folha inferior no celular, com alça e alvos de 48px nas ações.
+    expect(out).toContain("bottom-sheet ui-confirm-dialog");
+    expect(out).toContain("bottom-sheet__handle");
+    expect(out.match(/min-h-12 min-w-12/g)?.length).toBe(2);
   });
 
   it("ocupado desabilita as duas ações", () => {
@@ -304,6 +334,7 @@ describe("SectionHeader e Badge", () => {
     expect(out).toContain("<h3");
     expect(out).toContain("Pedidos recebidos");
     expect(out).toContain(">2<");
+    expect(out).toContain(", 2 itens");
     expect(out).toContain("Quem quer ser seu amigo.");
   });
 
@@ -315,5 +346,55 @@ describe("SectionHeader e Badge", () => {
     );
     expect(out).toContain("AO VIVO");
     expect(out).toContain("motion-safe:animate-pulse");
+  });
+});
+
+describe("Toast, folha inferior e indicador", () => {
+  it("Toast usa a classe de estado e live region conforme o tom", () => {
+    const ok = html(<Toast tone="success">Link copiado.</Toast>);
+    expect(ok).toContain("state-toast state-toast--success");
+    expect(ok).toContain('role="status"');
+    expect(ok).toContain('aria-live="polite"');
+    const bad = html(<Toast tone="error">Não foi possível salvar.</Toast>);
+    expect(bad).toContain("state-toast--error");
+    expect(bad).toContain('role="alert"');
+    expect(bad).toContain('aria-live="assertive"');
+  });
+
+  it("BottomSheet é um dialog rotulado com fechar claro e rodapé", () => {
+    const out = html(
+      <BottomSheet
+        open={false}
+        title="Detalhes do canal"
+        description="Quem pode participar e como entrar."
+        footer={<Button>Entrar no canal</Button>}
+        onClose={() => {}}
+      >
+        <p>Conteúdo da folha.</p>
+      </BottomSheet>,
+    );
+    expect(out).toContain("<dialog");
+    expect(out).toContain("bottom-sheet");
+    expect(out).toMatch(/aria-labelledby="[^"]+-title"/);
+    expect(out).toMatch(/aria-describedby="[^"]+-description"/);
+    expect(out).toContain("Detalhes do canal");
+    expect(out).toContain('aria-label="Fechar"');
+    expect(out).toContain("bottom-sheet__handle");
+    expect(out).toContain("Entrar no canal");
+  });
+
+  it("Spinner sem rótulo visível ainda anuncia o carregamento", () => {
+    const out = html(<Spinner label="" />);
+    expect(out).toContain('role="status"');
+    expect(out).toContain("Carregando…");
+    expect(html(<Spinner label="Buscando…" />)).toContain("Buscando…");
+  });
+
+  it("ErrorState ocupado troca o rótulo da ação", () => {
+    const out = html(
+      <ErrorState message="Confira a conexão." busy onRetry={() => {}} />,
+    );
+    expect(out).toContain("Tentando de novo…");
+    expect(out).toContain('aria-busy="true"');
   });
 });

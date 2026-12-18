@@ -1,18 +1,28 @@
 import type { ShareMode } from "../domain/call";
-import {
-  audienceQuality,
-  LIVE_ROOM_FULL_MESSAGE,
-  type CallRole,
-} from "../domain/live";
+import { audienceQuality, LIVE_ROOM_FULL_MESSAGE,
+  type CallRole } from "../domain/live";
 import type { CallSession } from "./call";
-
+import { readEnvironmentHints, type ConnectionLevel,
+  type TransmissionKind } from "../domain/mediaQuality";
+import {
+  createAdaptivePeer, createRecoveryController, dataSaverWarning,
+  type AdaptivePeer, type RecoveryController, type RecoveryCounts,
+} from "./adaptiveCall";
+import {
+  clampFacecamPip, defaultFacecamPip, facecamEncoding, facecamPipFromDrag,
+  facecamPipSizeFromDrag, nextFacecamPipCorner, parseFacecamPip,
+  selectVideoTracks, type FacecamPipPosition,
+} from "./facecam";
+export {
+  clampFacecamPip, defaultFacecamPip, facecamEncoding, facecamPipFromDrag,
+  facecamPipSizeFromDrag, nextFacecamPipCorner, parseFacecamPip,
+  screenShareStatusText, selectVideoTracks, type FacecamPipPosition,
+} from "./facecam";
 export type Device = "audio" | "video";
 export type StreamQuality = "480p" | "720p" | "1080p";
 export type StreamSettings = { quality: StreamQuality; fps: 15 | 30 | 60 };
-const qualityDimensions: Record<
-  StreamQuality,
-  { width: number; height: number; bitrate: number }
-> = {
+const qualityDimensions: Record<StreamQuality,
+  { width: number; height: number; bitrate: number }> = {
   "480p": { width: 854, height: 480, bitrate: 1_000_000 },
   "720p": { width: 1280, height: 720, bitrate: 2_500_000 },
   "1080p": { width: 1920, height: 1080, bitrate: 4_500_000 },
@@ -21,6 +31,8 @@ export type MediaState = {
   audio: boolean;
   video: boolean;
   screen: boolean;
+  /** Tela + câmera ao mesmo tempo (câmera em PiP sobre a tela). */
+  facecam?: boolean;
   peers: number;
   /** Espectadores somente-recepção assistindo à live. */
   audience?: number;
@@ -32,12 +44,18 @@ export type MediaState = {
     id: string;
     name: string;
     live: boolean;
+    /** Câmera do participante ligada (facecam quando também compartilha). */
+    video?: boolean;
     speaking: boolean;
     role?: CallRole;
     volume: (value: number) => void;
   }[];
   connection: "waiting" | "connecting" | "connected" | "reconnecting";
-  source?: string;
+  /** Nível/motivo do indicador (pior peer; reconectando/sem-rede vencem). */
+  connectionLevel?: ConnectionLevel | "reconectando" | "sem-rede";
+  connectionReason?: string;
+  /** Aviso de economia em dados móveis (saveData/2G/3G), quando houver. */
+  networkWarning?: string;
   quality: StreamQuality;
   fps: StreamSettings["fps"];
   error?: string;
@@ -54,16 +72,9 @@ export async function constrainStreamTrack(
   });
 }
 export const idleMedia: MediaState = {
-  audio: false,
-  video: false,
-  screen: false,
-  peers: 0,
-  videoPeers: 0,
-  connection: "waiting",
-  quality: "720p",
-  fps: 30,
+  audio: false, video: false, screen: false, facecam: false,
+  peers: 0, videoPeers: 0, connection: "waiting", quality: "720p", fps: 30,
 };
-
 export async function directCall(
   gateway: string,
   token: string,
@@ -85,14 +96,47 @@ export async function directCall(
   type Tile = {
     frame: HTMLDivElement;
     video: HTMLVideoElement;
+    pip: HTMLDivElement;
     setName: (name: string) => void;
     setPlaceholder: (visible: boolean, state: string) => void;
     setLive: (live: boolean) => void;
     setSpeaking: (speaking: boolean) => void;
     setPinned: (pinned: boolean) => void;
+    /** Câmera em PiP sobre a tela; track nula/oculto quando não há facecam. */
+    setFacecam: (track: MediaStreamTrack | null, label: string) => void;
   };
   const tiles: Tile[] = [];
   let pinnedTile: Tile | undefined;
+  // PiP da facecam: posição/tamanho compartilhados por todos os tiles e
+  // persistidos localmente (só preferência visual, nenhum dado de mídia).
+  const pipStorageKey = "aura67:facecam-pip";
+  let pipPosition = parseFacecamPip(
+    (() => {
+      try {
+        return globalThis.localStorage?.getItem(pipStorageKey) ?? null;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  const pipElements = new Set<HTMLDivElement>();
+  const applyPipPosition = () => {
+    for (const pip of pipElements) {
+      if (!pip.style) continue;
+      pip.style.left = `${pipPosition.x * 100}%`;
+      pip.style.top = `${pipPosition.y * 100}%`;
+      pip.style.width = `${pipPosition.size}%`;
+      pip.style.transform = `translate(${-pipPosition.x * 100}%, ${-pipPosition.y * 100}%)`;
+    }
+  };
+  const updatePipPosition = (next: FacecamPipPosition, persist = true) => {
+    pipPosition = clampFacecamPip(next);
+    applyPipPosition();
+    if (!persist) return;
+    try {
+      globalThis.localStorage?.setItem(pipStorageKey, JSON.stringify(pipPosition));
+    } catch {}
+  };
   const tile = (local: boolean, initialName: string): Tile => {
     let name = initialName;
     let live = false;
@@ -133,11 +177,60 @@ export async function directCall(
     pinButton.className = "pin-stream";
     pinButton.textContent = "Destacar";
     pinButton.setAttribute("aria-pressed", "false");
+    // PiP da facecam (câmera sobre a tela): arrastável por mouse/toque,
+    // toque sem arrastar alterna o canto, alça no canto redimensiona e
+    // o teclado move (setas), alterna o canto (Enter/Espaço) e
+    // redimensiona (+/-). Começa oculto; setFacecam controla a exibição.
+    const pip = document.createElement("div");
+    pip.className = "facecam-pip";
+    pip.hidden = true;
+    pip.tabIndex = 0;
+    pip.setAttribute("role", "group");
+    pip.setAttribute("data-local", String(local));
+    pip.setAttribute("data-dragging", "false");
+    const pipVideo = document.createElement("video");
+    pipVideo.autoplay = true;
+    pipVideo.playsInline = true;
+    pipVideo.muted = true;
+    pipVideo.setAttribute("aria-hidden", "true");
+    pipVideo.tabIndex = -1;
+    const pipLabel = document.createElement("span");
+    pipLabel.className = "facecam-pip-label";
+    pipLabel.setAttribute("aria-hidden", "true");
+    const pipResize = document.createElement("button");
+    pipResize.type = "button";
+    pipResize.className = "facecam-pip-resize";
+    pipResize.textContent = "⤡";
+    pipResize.setAttribute("aria-label", "Redimensionar a câmera sobre a tela");
+    pipResize.title = "Arraste para redimensionar a câmera";
+    pip.append(pipVideo, pipLabel, pipResize);
+    pipElements.add(pip);
+    let facecamTrack: MediaStreamTrack | null = null;
+    let facecamVisible = false;
+    let facecamName = initialName;
+    const updatePipLabel = () => {
+      pipLabel.textContent = facecamName;
+      pip.setAttribute(
+        "aria-label",
+        `Câmera de ${facecamName} sobre a tela. Arraste para mover, toque para alternar o canto.`,
+      );
+    };
+    updatePipLabel();
+    applyPipPosition();
     const updateLabels = () => {
       avatar.textContent = (Array.from(name.trim())[0] ?? "?").toUpperCase();
       nameEl.textContent = name;
       chip.textContent = live ? `${name} · AO VIVO` : name;
-      video.setAttribute("aria-label", local ? "Sua prévia" : name);
+      video.setAttribute(
+        "aria-label",
+        local
+          ? facecamVisible
+            ? "Sua tela compartilhada, com sua câmera sobre ela"
+            : "Sua prévia"
+          : facecamVisible
+            ? `${name} compartilhando a tela, com a câmera sobre ela`
+            : name,
+      );
       video.title = pinned
         ? "Voltar à grade"
         : "Destacar vídeo ou voltar à grade";
@@ -151,9 +244,25 @@ export async function directCall(
     const api: Tile = {
       frame,
       video,
+      pip,
       setName: (next) => {
         name = next;
+        if (!local) facecamName = next;
         updateLabels();
+        updatePipLabel();
+      },
+      setFacecam: (track, label) => {
+        facecamName = label;
+        facecamVisible = Boolean(track);
+        updatePipLabel();
+        updateLabels();
+        pip.hidden = !track;
+        if (track !== facecamTrack) {
+          facecamTrack = track;
+          pipVideo.srcObject = track ? new MediaStream([track]) : null;
+          if (track && typeof pipVideo.play === "function")
+            void pipVideo.play().catch(() => {});
+        }
       },
       setPlaceholder: (visible, state) => {
         placeholder.hidden = !visible;
@@ -195,8 +304,99 @@ export async function directCall(
         togglePin();
       }
     };
+    let pipDrag:
+      | {
+          pointerId: number;
+          startX: number;
+          startY: number;
+          start: FacecamPipPosition;
+          moved: boolean;
+          resize: boolean;
+        }
+      | undefined;
+    let suppressPipClick = false;
+    const pipPointerDown = (resize: boolean) => (event: PointerEvent) => {
+      event.stopPropagation();
+      pipDrag = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        start: { ...pipPosition },
+        moved: false,
+        resize,
+      };
+      pip.setAttribute("data-dragging", "true");
+      try {
+        pip.setPointerCapture?.(event.pointerId);
+      } catch {}
+    };
+    pip.onpointerdown = pipPointerDown(false);
+    pipResize.onpointerdown = pipPointerDown(true);
+    pipResize.onclick = (event) => event.stopPropagation();
+    pip.onpointermove = (event) => {
+      if (!pipDrag || event.pointerId !== pipDrag.pointerId) return;
+      const dx = event.clientX - pipDrag.startX;
+      const dy = event.clientY - pipDrag.startY;
+      if (Math.hypot(dx, dy) > 6) pipDrag.moved = true;
+      if (!pipDrag.moved) return;
+      const frameRect = frame.getBoundingClientRect?.();
+      const pipRect = pip.getBoundingClientRect?.();
+      if (!frameRect) return;
+      updatePipPosition(
+        pipDrag.resize
+          ? facecamPipSizeFromDrag(pipDrag.start, dx, frameRect.width)
+          : facecamPipFromDrag(
+              pipDrag.start,
+              dx,
+              dy,
+              frameRect.width - (pipRect?.width ?? 0),
+              frameRect.height - (pipRect?.height ?? 0),
+            ),
+        false,
+      );
+    };
+    const pipPointerEnd = (event: PointerEvent) => {
+      if (!pipDrag || event.pointerId !== pipDrag.pointerId) return;
+      const { moved, resize } = pipDrag;
+      pipDrag = undefined;
+      pip.setAttribute("data-dragging", "false");
+      suppressPipClick = true;
+      if (moved) updatePipPosition(pipPosition);
+      else if (!resize) updatePipPosition(nextFacecamPipCorner(pipPosition));
+    };
+    pip.onpointerup = pipPointerEnd;
+    pip.onpointercancel = pipPointerEnd;
+    pip.onclick = (event) => {
+      event.stopPropagation();
+      // Clique sintético (tecnologia assistiva) sem pointer: alterna o canto.
+      if (suppressPipClick) {
+        suppressPipClick = false;
+        return;
+      }
+      updatePipPosition(nextFacecamPipCorner(pipPosition));
+    };
+    pip.onkeydown = (event) => {
+      const step = event.shiftKey ? 0.15 : 0.05;
+      if (event.key === "Enter" || event.key === " ")
+        updatePipPosition(nextFacecamPipCorner(pipPosition));
+      else if (event.key === "ArrowLeft")
+        updatePipPosition({ ...pipPosition, x: pipPosition.x - step });
+      else if (event.key === "ArrowRight")
+        updatePipPosition({ ...pipPosition, x: pipPosition.x + step });
+      else if (event.key === "ArrowUp")
+        updatePipPosition({ ...pipPosition, y: pipPosition.y - step });
+      else if (event.key === "ArrowDown")
+        updatePipPosition({ ...pipPosition, y: pipPosition.y + step });
+      else if (event.key === "+" || event.key === "=")
+        updatePipPosition({ ...pipPosition, size: pipPosition.size + 4 });
+      else if (event.key === "-")
+        updatePipPosition({ ...pipPosition, size: pipPosition.size - 4 });
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     updateLabels();
-    const extras: HTMLElement[] = [chip, pinButton];
+    const extras: HTMLElement[] = [chip, pinButton, pip];
     if (!local) {
       const rotate = document.createElement("button");
       rotate.type = "button";
@@ -221,27 +421,43 @@ export async function directCall(
     if (pinnedTile === item) pinnedTile = undefined;
     const index = tiles.indexOf(item);
     if (index >= 0) tiles.splice(index, 1);
+    pipElements.delete(item.pip);
     item.frame.remove();
   };
   const localTile = tile(true, nickname);
   const preview = localTile.video;
   preview.hidden = true;
-  const peers = new Map<
-    string,
-    {
-      data: RTCDataChannel;
-      name: string;
-      role: CallRole;
-      live: boolean;
-      videoOn: boolean;
-      speaking: boolean;
-      pc: RTCPeerConnection;
-      view: HTMLVideoElement;
-      tile: Tile;
-      audio: RTCRtpSender;
-      video: RTCRtpSender;
-    }
-  >();
+  type Peer = {
+    data: RTCDataChannel;
+    name: string;
+    role: CallRole;
+    live: boolean;
+    videoOn: boolean;
+    speaking: boolean;
+    pc: RTCPeerConnection;
+    view: HTMLVideoElement;
+    tile: Tile;
+    audio: RTCRtpSender;
+    /** Fluxo principal: tela quando compartilhando, senão a câmera. */
+    video: RTCRtpSender;
+    mainTransceiver: RTCRtpTransceiver;
+    /** Segundo fluxo (facecam), criado sob demanda tela+câmera. */
+    facecam?: RTCRtpSender;
+    facecamTransceiver?: RTCRtpTransceiver;
+    facecamTrack?: MediaStreamTrack | null;
+    mainTrack?: MediaStreamTrack | null;
+    /** Perfect negotiation: quem respondeu à oferta inicial é o polite. */
+    polite: boolean;
+    adaptive?: AdaptivePeer; recovery?: RecoveryController;
+    connectionLevel?: ConnectionLevel; connectionReason?: string;
+    reconnectStatus?: "conectado" | "reconectando" | "sem-rede" | "encerrado";
+    makingOffer: boolean;
+    ignoreOffer: boolean;
+    pendingRenegotiation: boolean;
+    pendingIceRestart?: boolean;
+    initialSent: boolean;
+  };
+  const peers = new Map<string, Peer>();
   const tracks: Partial<Record<Device | "screen" | "game", MediaStreamTrack>> =
     {};
   let closed = false;
@@ -297,6 +513,10 @@ export async function directCall(
   const sound = () =>
     tracks.game ? output!.stream.getAudioTracks()[0] : (tracks.audio ?? null);
   let streamSettings: StreamSettings = { quality: "720p", fps: 30 };
+  let hidden = typeof document !== "undefined" &&
+    (document.hidden === true || document.visibilityState === "hidden");
+  let networkWarning = dataSaverWarning(readEnvironmentHints().network);
+  let shareMode: ShareMode = "screen"; // jogo sem áudio continua perfil game
   function connectionState() {
     const states = [...peers.values()].map((peer) => peer.pc.connectionState);
     if (states.includes("connected")) return "connected" as const;
@@ -305,6 +525,18 @@ export async function directCall(
     if (states.some((state) => state === "disconnected" || state === "failed"))
       return "reconnecting" as const;
     return "waiting" as const;
+  }
+  function connectionIndicator(): Pick<MediaState, "connectionLevel" | "connectionReason"> {
+    const list = [...peers.values()];
+    const down = list.find((peer) => peer.reconnectStatus === "sem-rede")
+      ?? list.find((peer) => peer.reconnectStatus === "reconectando");
+    if (down) return { connectionLevel: down.reconnectStatus as "sem-rede" | "reconectando",
+      connectionReason: down.connectionReason };
+    const order: ConnectionLevel[] = ["boa", "oscilando", "fraca", "critica"];
+    const worst = list.filter((peer) => peer.connectionLevel)
+      .sort((a, b) => order.indexOf(b.connectionLevel!) - order.indexOf(a.connectionLevel!))[0];
+    return worst ? { connectionLevel: worst.connectionLevel,
+      connectionReason: worst.connectionReason } : {};
   }
   const report = (error?: string) => {
     ui.setAttribute("data-count", String(peers.size + 1));
@@ -321,6 +553,7 @@ export async function directCall(
       audio: !!tracks.audio,
       video: !!tracks.video,
       screen: !!tracks.screen,
+      facecam: selectVideoTracks(tracks.screen, tracks.video).facecamActive,
       peers: peers.size,
       audience: [...peers.values()].filter((peer) => peer.role === "audience")
         .length,
@@ -334,6 +567,7 @@ export async function directCall(
         id,
         name: p.name,
         live: p.live,
+        video: p.videoOn,
         role: p.role,
         speaking: p.speaking,
         volume: (v: number) => {
@@ -341,7 +575,7 @@ export async function directCall(
         },
       })),
       connection: connectionState(),
-      source: tracks.screen?.label,
+      ...connectionIndicator(), networkWarning,
       quality: streamSettings.quality,
       fps: streamSettings.fps,
       error,
@@ -351,14 +585,21 @@ export async function directCall(
     const peer = peers.get(id);
     if (!peer) return;
     peers.delete(id);
+    peer.adaptive?.stop();
+    peer.recovery?.stop();
     peer.pc.close();
     removeTile(peer.tile);
+    for (const rest of peers.values()) void rest.adaptive?.refresh();
     if (!closed) report();
   }
   function close() {
     if (closed) return;
     closed = true;
     clearInterval(timer);
+    document.removeEventListener?.("visibilitychange", onVisibility);
+    globalThis.removeEventListener?.("online", onOnlineChange);
+    globalThis.removeEventListener?.("offline", onOnlineChange);
+    networkInfo?.removeEventListener?.("change", onOnlineChange);
     void context?.close();
     output?.stream.getTracks().forEach((t) => t.stop());
     Object.values(tracks).forEach((track) => track.stop());
@@ -367,18 +608,111 @@ export async function directCall(
     ui.remove();
     socket.close();
   }
+  // Economia celular: ocultar reduz o degrau (camada no adaptiveCall) e
+  // pausa só a prévia local; voltar restaura. Vídeo remoto não pausa: o
+  // mesmo elemento carrega o áudio, que nunca pausa por visibilidade.
+  const onVisibility = () => {
+    hidden = document.hidden === true || document.visibilityState === "hidden";
+    if (hidden) preview.pause?.();
+    else if (preview.srcObject) void preview.play?.().catch(() => {});
+    for (const peer of peers.values()) void peer.adaptive?.refresh();
+    report();
+  };
+  const onOnlineChange = () => {
+    networkWarning = dataSaverWarning(readEnvironmentHints().network);
+    for (const peer of peers.values()) peer.recovery?.handleStateChange();
+    report();
+  };
+  document.addEventListener?.("visibilitychange", onVisibility);
+  globalThis.addEventListener?.("online", onOnlineChange);
+  globalThis.addEventListener?.("offline", onOnlineChange);
+  const networkInfo = (globalThis.navigator as { connection?: EventTarget } | undefined)?.connection;
+  networkInfo?.addEventListener?.("change", onOnlineChange);
   signal.addEventListener("abort", close, { once: true });
   const send = (to: string, type: string, value: unknown) => {
     if (socket.readyState === 1)
       socket.send(JSON.stringify({ to, type, value }));
   };
+  /**
+   * Renegociação pela sinalização existente (offer/answer/candidate).
+   * Perfect negotiation simplificado: em colisão, o peer polite (quem
+   * respondeu à oferta inicial) faz rollback e aceita a oferta remota;
+   * o impolite ignora a oferta remota e mantém a sua.
+   */
+  async function renegotiate(id: string, peer: Peer, iceRestart = false) {
+    if (closed) return;
+    iceRestart = iceRestart || Boolean(peer.pendingIceRestart);
+    if (!peer.initialSent || peer.makingOffer || peer.pc.signalingState !== "stable") {
+      peer.pendingRenegotiation = true;
+      peer.pendingIceRestart = iceRestart;
+      return;
+    }
+    peer.pendingIceRestart = false;
+    peer.makingOffer = true;
+    try {
+      const offer = await peer.pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+      await peer.pc.setLocalDescription(peer.adaptive?.withOpus(offer) ?? offer);
+      send(id, "offer", peer.pc.localDescription);
+    } catch {
+      peer.pendingRenegotiation = true;
+    } finally {
+      peer.makingOffer = false;
+    }
+  }
+  /** Contexto do motor adaptativo: tetos antigos viram teto, não destino. */
+  function adaptiveContext(peer: Peer) {
+    const audienceCount = [...peers.values()].filter((item) => item.role === "audience").length;
+    const kind: TransmissionKind = audience
+      ? peer.live ? "screen" : "camera"
+      : tracks.screen ? (shareMode === "game" ? "game" : "screen") : "camera";
+    const dimensions = qualityDimensions[streamSettings.quality];
+    const byAudience = tracks.screen ? audienceQuality(audienceCount) : null;
+    return { kind, viewers: Math.max(1, peers.size), publishing: !audience,
+      hidden, hints: readEnvironmentHints(),
+      mainCeiling: byAudience && {
+        maxBitrate: Math.min(dimensions.bitrate, byAudience.maxBitrate),
+        maxFramerate: Math.min(streamSettings.fps, byAudience.maxFramerate),
+        scaleResolutionDownBy: byAudience.scaleResolutionDownBy },
+      facecamCeiling: facecamEncoding(tracks.video?.getSettings?.().height, audienceCount) };
+  }
+  /**
+   * Garante o segundo sender de vídeo (facecam) neste peer. Criado uma
+   * única vez, quando tela+câmera estão ligadas; depois só replaceTrack.
+   * Audiência nunca cria: ela adota o transceiver da oferta como recvonly.
+   */
+  async function ensureFacecamSender(id: string, peer: Peer) {
+    const { facecam } = selectVideoTracks(tracks.screen, tracks.video);
+    if (audience || !facecam) return;
+    // Respondendo à oferta inicial: nunca m-line extra na resposta —
+    // cria o segundo fluxo logo após responder, via renegociação.
+    if (!peer.facecam && !peer.initialSent && peer.polite) {
+      peer.pendingRenegotiation = true;
+      return;
+    }
+    if (!peer.facecam) {
+      const transceiver = peer.pc.addTransceiver("video");
+      transceiver.direction = "sendrecv";
+      peer.facecamTransceiver = transceiver;
+      peer.facecam = transceiver.sender;
+      await peer.facecam.replaceTrack(facecam).catch(() => {});
+      await peer.adaptive?.refresh();
+      await renegotiate(id, peer);
+      return;
+    }
+    await peer.facecam.replaceTrack(facecam).catch(() => {});
+    await peer.adaptive?.refresh();
+  }
   async function refresh() {
     mix();
     broadcast();
-    const image = tracks.screen ?? tracks.video;
+    const { main: image, facecam } = selectVideoTracks(
+      tracks.screen,
+      tracks.video,
+    );
     preview.srcObject = image ? new MediaStream([image]) : null;
     preview.hidden = !image;
     localTile.setLive(!!tracks.screen);
+    localTile.setFacecam(facecam, "Você");
     localTile.setPlaceholder(
       !image,
       audience
@@ -390,11 +724,18 @@ export async function directCall(
     if (image && typeof preview.play === "function") void preview.play().catch(() => {});
     report();
     await Promise.allSettled(
-      [...peers.values()].flatMap((p) => [
+      [...peers.entries()].flatMap(([id, p]) => [
         p.audio.replaceTrack(sound()).catch(() => {}),
         p.video.replaceTrack(image ?? null).catch(() => {}),
+        // Facecam: cria o segundo fluxo se preciso, senão só troca a track
+        // (null quando tela ou câmera desligam — sem renegociar).
+        facecam
+          ? ensureFacecamSender(id, p)
+          : (p.facecam?.replaceTrack(null).catch(() => {}) ??
+            Promise.resolve()),
       ]),
     );
+    await Promise.allSettled([...peers.values()].map((p) => p.adaptive?.refresh()));
   }
   async function toggle(
     device: Device | "screen",
@@ -405,6 +746,7 @@ export async function directCall(
       throw Error("Na audiência você só assiste: câmera, microfone e tela ficam desligados.");
     if (enable) {
       if (closed) throw Error("Chamada encerrada");
+      if (device === "screen") shareMode = mode;
       if (tracks[device]) return;
       const stream =
         device === "screen"
@@ -475,32 +817,9 @@ export async function directCall(
       throw err;
     }
   }
-  async function constrainSenders(settings: StreamSettings) {
-    const dimensions = qualityDimensions[settings.quality];
-    // Live no mesh: cada espectador é uma cópia no upload do anfitrião.
-    // A qualidade cai em degraus com a audiência para a sala não travar
-    // nem ficar travada em poucos espectadores (ver domain/live.ts).
-    const viewers = [...peers.values()].filter(
-      (peer) => peer.role === "audience",
-    ).length;
-    const adaptive = tracks.screen ? audienceQuality(viewers) : null;
-    await Promise.allSettled(
-      [...peers.values()].map(async ({ video }) => {
-        const parameters = video.getParameters();
-        const encoding = parameters.encodings?.[0];
-        if (!encoding) return;
-        encoding.maxBitrate = adaptive
-          ? Math.min(dimensions.bitrate, adaptive.maxBitrate)
-          : dimensions.bitrate;
-        encoding.maxFramerate = adaptive
-          ? Math.min(settings.fps, adaptive.maxFramerate)
-          : settings.fps;
-        encoding.scaleResolutionDownBy = adaptive
-          ? adaptive.scaleResolutionDownBy
-          : 1;
-        await video.setParameters(parameters);
-      }),
-    );
+  // Degrau adaptativo + tetos (usuário/audiência/facecam) no adaptiveCall.
+  async function constrainSenders(_settings: StreamSettings) {
+    await Promise.allSettled([...peers.values()].map((peer) => peer.adaptive?.refresh()));
   }
   async function setStreamSettings(settings: StreamSettings) {
     const previous = streamSettings;
@@ -524,18 +843,96 @@ export async function directCall(
       throw error;
     }
   }
-  async function connect(id: string, offer?: RTCSessionDescriptionInit, peerRole: CallRole = "participant") {
+  /** PiP remoto só aparece com tela + câmera do outro lado e track ativa. */
+  function updateRemoteFacecam(peer: Peer) {
+    const track =
+      peer.live && peer.videoOn && peer.facecamTrack && !peer.facecamTrack.muted
+        ? peer.facecamTrack
+        : null;
+    peer.tile.setFacecam(track, peer.name);
+  }
+  /**
+   * Adota o segundo transceiver de vídeo vindo numa oferta (facecam do
+   * outro lado). Participante pode enviar a própria facecam de volta pelo
+   * mesmo transceiver; audiência fica recvonly de verdade.
+   */
+  async function adoptFacecamTransceiver(peer: Peer) {
+    if (peer.facecamTransceiver) return;
+    const transceiver = peer.pc
+      .getTransceivers()
+      .find(
+        (item) =>
+          item.receiver.track.kind === "video" &&
+          item !== peer.mainTransceiver,
+      );
+    if (!transceiver) return;
+    transceiver.direction = audience ? "recvonly" : "sendrecv";
+    peer.facecamTransceiver = transceiver;
+    peer.facecam = transceiver.sender;
+    const { facecam } = selectVideoTracks(tracks.screen, tracks.video);
+    if (!audience) {
+      await peer.facecam.replaceTrack(facecam).catch(() => {});
+      if (facecam) await peer.adaptive?.refresh();
+    }
+  }
+  /** Oferta de renegociação num peer já conectado (ex.: facecam ligou). */
+  async function handleRenegotiationOffer(
+    id: string,
+    peer: Peer,
+    offer: RTCSessionDescriptionInit,
+  ) {
+    const collision =
+      peer.makingOffer || peer.pc.signalingState !== "stable";
+    if (collision && !peer.polite) {
+      peer.ignoreOffer = true;
+      return;
+    }
+    if (collision)
+      await peer.pc.setLocalDescription({ type: "rollback" });
+    peer.ignoreOffer = false;
+    await peer.pc.setRemoteDescription(offer);
+    await adoptFacecamTransceiver(peer);
+    const answer = await peer.pc.createAnswer();
+    await peer.pc.setLocalDescription(peer.adaptive?.withOpus(answer) ?? answer);
+    send(id, "answer", peer.pc.localDescription);
+    if (peer.pendingRenegotiation) {
+      peer.pendingRenegotiation = false;
+      await renegotiate(id, peer);
+    }
+  }
+  type ResumePeer = { counts: RecoveryCounts; name: string; live: boolean;
+    videoOn: boolean; speaking: boolean; facecamMline: boolean };
+  async function connect(id: string, offer?: RTCSessionDescriptionInit,
+    peerRole: CallRole = "participant", resume?: ResumePeer) {
     if (closed || peers.has(id)) return;
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
     });
-    const peerTile = tile(false, "Participante");
+    const peerTile = tile(false, resume?.name ?? "Participante");
     const view = peerTile.video;
     const remote = new MediaStream();
     view.srcObject = remote;
     pc.ontrack = (e) => {
+      const peer = peers.get(id);
+      const isFacecam =
+        e.track.kind === "video" &&
+        Boolean(peer?.facecamTransceiver) &&
+        e.transceiver !== peer?.mainTransceiver;
+      if (isFacecam && peer) {
+        // Segundo fluxo: vai para o PiP, nunca para o tile principal.
+        peer.facecamTrack = e.track;
+        e.track.addEventListener("unmute", () => updateRemoteFacecam(peer));
+        e.track.addEventListener("mute", () => updateRemoteFacecam(peer));
+        e.track.addEventListener("ended", () => {
+          if (peer.facecamTrack === e.track) peer.facecamTrack = null;
+          updateRemoteFacecam(peer);
+        });
+        updateRemoteFacecam(peer);
+        return;
+      }
       remote.addTrack(e.track);
       if (e.track.kind === "video") {
+        if (peer) peer.mainTrack = e.track;
         e.track.addEventListener("unmute", () => {
           if (view.videoWidth > 0)
             peerTile.setPlaceholder(
@@ -544,23 +941,26 @@ export async function directCall(
             );
         });
         e.track.addEventListener("mute", () => {
+          const current = peers.get(id);
           peerTile.setPlaceholder(
-            true,
-            peers.get(id)?.live ? "Tela compartilhada" : "Câmera desligada",
+            !(current?.live && current.videoOn && current.facecamTrack),
+            current?.live ? "Tela compartilhada" : "Câmera desligada",
           );
+          if (current) updateRemoteFacecam(current);
         });
         void view.play().catch(() => {
           view.controls = true;
         });
       }
     };
-    pc.onconnectionstatechange = () => {
+    const onPeerState = () => {
+      const peer = peers.get(id);
+      if (pc.connectionState === "connected") peer?.adaptive?.start();
+      peer?.recovery?.handleStateChange();
       report();
-      if (pc.connectionState === "failed") {
-        drop(id);
-        report("Conexão direta indisponível nesta rede.");
-      }
     };
+    pc.onconnectionstatechange = onPeerState;
+    pc.oniceconnectionstatechange = onPeerState;
     const pending: RTCIceCandidate[] = [];
     let sent = false;
     pc.onicecandidate = ({ candidate }) => {
@@ -574,16 +974,16 @@ export async function directCall(
       removeTile(peerTile);
       return;
     }
-    function sender(kind: Device) {
+    function transceiverFor(kind: Device) {
       const transceiver =
         pc.getTransceivers().find((t) => t.receiver.track.kind === kind) ??
         pc.addTransceiver(kind);
       // Audiência é somente-recepção de verdade: nem transceiver de envio.
       transceiver.direction = audience ? "recvonly" : "sendrecv";
-      return transceiver.sender;
+      return transceiver;
     }
-    const audio = sender("audio");
-    const video = sender("video");
+    const audioTransceiver = transceiverFor("audio");
+    const mainTransceiver = transceiverFor("video");
     const data = pc.createDataChannel("voice", { negotiated: true, id: 0 });
     data.onopen = broadcast;
     data.onmessage = (e) => {
@@ -613,35 +1013,104 @@ export async function directCall(
           !(p.videoOn || p.live),
           p.live ? "Tela compartilhada" : "Câmera desligada",
         );
+        updateRemoteFacecam(p);
         p.speaking = state.speaking === true;
         report();
       } catch {}
     };
-    peers.set(id, {
+    const peer: Peer = {
       pc,
       view,
       tile: peerTile,
-      audio,
-      video,
+      audio: audioTransceiver.sender,
+      video: mainTransceiver.sender,
+      mainTransceiver,
       data,
-      name: "Participante",
+      name: resume?.name ?? "Participante",
       role: peerRole,
-      live: false,
-      videoOn: false,
-      speaking: false,
+      live: resume?.live ?? false,
+      videoOn: resume?.videoOn ?? false,
+      speaking: resume?.speaking ?? false,
+      reconnectStatus: resume ? "reconectando" : undefined,
+      connectionReason: resume ? "Reconectando à sala mantendo a live aberta." : undefined,
+      polite: Boolean(offer),
+      makingOffer: false,
+      ignoreOffer: false,
+      pendingRenegotiation: false,
+      initialSent: false,
+    };
+    peers.set(id, peer);
+    peer.adaptive = createAdaptivePeer({
+      pc, getContext: () => adaptiveContext(peer),
+      getSenders: () => ({ audio: peer.audio, main: peer.video, facecam: peer.facecam }),
+      onStatus: (status) => {
+        peer.connectionLevel = status.level;
+        if (peer.reconnectStatus !== "reconectando" && peer.reconnectStatus !== "sem-rede")
+          peer.connectionReason = status.reason;
+        report();
+      },
+    });
+    peer.connectionLevel = peer.adaptive.status().level;
+    peer.connectionReason ??= peer.adaptive.status().reason;
+    peer.recovery = createRecoveryController({
+      isOfferer: () => !peer.polite,
+      getState: () => ({ connectionState: pc.connectionState,
+        iceConnectionState: pc.iceConnectionState,
+        online: typeof navigator === "undefined" || navigator.onLine !== false }),
+      initial: resume?.counts,
+      onIceRestart: () => void renegotiate(id, peer, true),
+      onRejoin: (counts) => {
+        // Reentrar recriando o peer: papel, nome, live e tracks locais
+        // (globais) preservados; a oferta nova é renegociação/ICE novo.
+        const snapshot: ResumePeer = { counts, name: peer.name, live: peer.live,
+          videoOn: peer.videoOn, speaking: peer.speaking,
+          facecamMline: Boolean(peer.facecamTransceiver) };
+        drop(id);
+        if (!closed) void connect(id, undefined, peer.role, snapshot)
+          .catch(() => report("Falha ao reconectar participante."));
+      },
+      onGiveUp: (reason) => { drop(id); report(reason); },
+      onStatus: (status, reason) => {
+        peer.reconnectStatus = status;
+        peer.connectionReason = status !== "conectado" ? reason : peer.adaptive?.status().reason;
+        report();
+      },
     });
     report();
-    if (!audience) {
-      await audio.replaceTrack(sound());
-      await video.replaceTrack(tracks.screen ?? tracks.video ?? null);
+    // Facecam já ligada ao conectar: quem oferta inclui o segundo fluxo na
+    // oferta inicial; quem responde adota o da oferta ou, se a oferta não
+    // tinha, renegocia logo após responder (nunca m-line extra na resposta).
+    await adoptFacecamTransceiver(peer);
+    if (!offer && !audience && !peer.facecam) {
+      const { facecam } = selectVideoTracks(tracks.screen, tracks.video);
+      if (facecam || resume?.facecamMline) {
+        const transceiver = pc.addTransceiver("video");
+        transceiver.direction = "sendrecv";
+        peer.facecamTransceiver = transceiver;
+        peer.facecam = transceiver.sender;
+        await peer.facecam.replaceTrack(facecam).catch(() => {});
+        await peer.adaptive?.refresh();
+      }
     }
-    if (tracks.screen) await constrainSenders(streamSettings);
-    await pc.setLocalDescription(
-      offer ? await pc.createAnswer() : await pc.createOffer(),
-    );
+    if (!audience) {
+      await peer.audio.replaceTrack(sound());
+      await peer.video.replaceTrack(
+        selectVideoTracks(tracks.screen, tracks.video).main,
+      );
+    }
+    await constrainSenders(streamSettings);
+    const description = offer ? await pc.createAnswer() : await pc.createOffer();
+    await pc.setLocalDescription(peer.adaptive.withOpus(description));
     send(id, offer ? "answer" : "offer", pc.localDescription);
     sent = true;
+    peer.initialSent = true;
+    if (pc.connectionState === "connected") peer.adaptive.start();
     for (const c of pending) send(id, "candidate", c);
+    if (!peer.facecam) await ensureFacecamSender(id, peer);
+    else if (peer.pendingRenegotiation) {
+      peer.pendingRenegotiation = false;
+      await renegotiate(id, peer);
+    }
   }
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -682,11 +1151,30 @@ export async function directCall(
               if (tracks.screen) void constrainSenders(streamSettings);
               report();
             }
-          } else if (type === "offer") await connect(from, value);
-          else if (type === "answer")
-            await peers.get(from)?.pc.setRemoteDescription(value);
-          else if (type === "candidate")
-            await peers.get(from)?.pc.addIceCandidate(value);
+          } else if (type === "offer") {
+            const existing = peers.get(from);
+            if (existing)
+              await handleRenegotiationOffer(from, existing, value);
+            else await connect(from, value);
+          } else if (type === "answer") {
+            const peer = peers.get(from);
+            if (peer && peer.pc.signalingState === "have-local-offer") {
+              await peer.pc.setRemoteDescription(value);
+              peer.ignoreOffer = false;
+              if (peer.pendingRenegotiation) {
+                peer.pendingRenegotiation = false;
+                await renegotiate(from, peer);
+              }
+            }
+          } else if (type === "candidate") {
+            const peer = peers.get(from);
+            try {
+              await peer?.pc.addIceCandidate(value);
+            } catch {
+              // Candidato de uma oferta ignorada na colisão (impolite).
+              if (!peer?.ignoreOffer) throw new Error("candidate");
+            }
+          }
           else if (type === "leave") drop(from);
         })
         .catch(() => report("Falha ao conectar participante."));

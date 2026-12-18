@@ -132,4 +132,44 @@
     right: 10px;
   }
 }
+
+/* Celular: abas roláveis com encaixe, ações grandes e menu de presença
+   como folha inferior (geometria nos utilitários do Social.tsx). */
+.settings-nav [role="tablist"] {
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 640px) {
+  .settings-nav button {
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: var(--font-size-sm);
+  }
+  .settings-nav button svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .settings-actions {
+    gap: var(--space-2);
+  }
+  .settings-actions button,
+  .settings-footer-bar .app-button {
+    flex: 1 1 0;
+    min-height: 48px;
+  }
+  .export-option {
+    min-height: 64px;
+    padding: 14px;
+  }
+  .presence-menu::backdrop {
+    background: rgb(0 0 0 / 60%);
+  }
+  .profile-identity strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 }

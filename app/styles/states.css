@@ -11,7 +11,10 @@
    .state-loading    região carregando, com spinner
    .state-toast      aviso flutuante transitório
    .state-progress   barra de progresso (filho <span> com width %)
-   .state-action     ação dentro de estado (alvo >= 44px)
+   .state-action     ação dentro de estado (alvo >= 44px; 48px no mobile)
+   .bottom-sheet     folha inferior reutilizável (+ __handle/__header/
+                     __body/__footer); funciona em <dialog> ou <section>
+   .state-toast--*   variantes success/error/warning/info do toast
    O restante reforça classes/ARIA já existentes na interface. */
 @layer components {
   /* ---------- Skip link e texto para leitor de tela ---------- */
@@ -40,10 +43,10 @@
 
   /* ---------- Foco sempre visível, com contraste ---------- */
   :focus-visible {
-    outline: 2px solid var(--color-cyan);
+    outline: 3px solid var(--color-cyan);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
-    box-shadow: 0 0 0 4px rgb(87 200 232 / 28%);
+    box-shadow: var(--focus-ring);
   }
   :focus:not(:focus-visible) {
     outline: none;
@@ -165,6 +168,40 @@
     display: block;
     min-height: 1em;
     animation: pulse 1.5s var(--ease-in-out) infinite alternate;
+  }
+  /* Brilho que desliza sobre o bloco; a altura vem da classe de tamanho
+     (h-3.5, size-10...) ou do min-height acima, reservando o espaço. */
+  .skeleton,
+  .skeleton-channel-name,
+  .skeleton-channel-icon,
+  .skeleton-line,
+  .skeleton-line-medium,
+  .skeleton-line-short,
+  .skeleton-music-thumbnail,
+  .skeleton-member-avatar,
+  .skeleton-member-name,
+  .skeleton-profile-avatar,
+  .skeleton-avatar {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgb(255 255 255 / 7%) 50%,
+      transparent 70%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.6s var(--ease-in-out) infinite;
+  }
+  @keyframes skeleton-shimmer {
+    from { background-position: 120% 0; }
+    to { background-position: -80% 0; }
+  }
+  .skeleton-line,
+  .skeleton-line-medium,
+  .skeleton-line-short,
+  .skeleton-channel-name,
+  .skeleton-member-name,
+  .skeleton-profile-info {
+    min-height: 14px;
   }
   .skeleton-text {
     display: grid;
@@ -325,17 +362,114 @@
   }
   .state-toast {
     position: fixed;
-    right: var(--space-4);
-    bottom: var(--space-4);
-    z-index: 120;
-    max-width: min(420px, calc(100vw - 32px));
+    right: max(var(--space-4), var(--safe-right));
+    bottom: max(var(--space-4), var(--safe-bottom));
+    z-index: var(--z-toast);
+    max-width: min(420px, calc(100dvw - 32px));
+    max-height: calc(var(--app-height) - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-line);
+    border-left: 4px solid var(--color-cyan);
     border-radius: var(--radius-lg);
     background: var(--color-elevated);
     color: var(--ink);
+    font-size: var(--font-size-sm);
+    line-height: var(--leading-snug);
+    overflow-wrap: anywhere;
     box-shadow: var(--shadow-pop);
     animation: state-in var(--duration-base) var(--ease-out);
+  }
+  .state-toast--success { border-left-color: var(--color-green); }
+  .state-toast--error { border-left-color: var(--color-red); }
+  .state-toast--warning { border-left-color: var(--warning); }
+  .state-toast--info { border-left-color: var(--color-cyan); }
+
+  /* ---------- Folha inferior (bottom sheet) reutilizável ----------
+     Uso: <dialog class="bottom-sheet"> ou <section class="bottom-sheet">
+     com __handle (decorativo), __header, __body e __footer opcionais.
+     No mobile ocupa a largura e encosta embaixo; no desktop vira um
+     cartão centrado. Respeita a área segura e a altura útil (dvh). */
+  .bottom-sheet {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: var(--z-sheet);
+    width: min(560px, 100dvw);
+    max-height: min(92dvh, calc(var(--app-height) - var(--safe-top)));
+    margin-inline: auto;
+    padding: var(--space-2) var(--space-5)
+      max(var(--space-5), var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-line);
+    border-bottom: 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: var(--color-elevated);
+    color: var(--ink);
+    box-shadow: var(--shadow-modal);
+  }
+  dialog.bottom-sheet {
+    inset: auto 0 0;
+    margin: 0 auto;
+  }
+  dialog.bottom-sheet::backdrop {
+    background: rgb(0 0 0 / 65%);
+    backdrop-filter: blur(2px);
+  }
+  .bottom-sheet[open],
+  section.bottom-sheet {
+    animation: sheet-in var(--duration-slow) var(--ease-out);
+  }
+  @keyframes sheet-in {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  .bottom-sheet__handle {
+    width: 40px;
+    height: 4px;
+    margin: var(--space-1) auto var(--space-3);
+    border-radius: 999px;
+    background: var(--color-line);
+  }
+  .bottom-sheet__header {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .bottom-sheet__header :is(h2, h3) {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+    font-size: var(--font-size-lg);
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
+  .bottom-sheet__body {
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--font-size-md);
+    line-height: var(--leading-normal);
+    overflow-wrap: anywhere;
+  }
+  .bottom-sheet__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  .bottom-sheet__footer > * {
+    flex: 1 1 auto;
+  }
+  @media (min-width: 801px) {
+    .bottom-sheet {
+      bottom: var(--space-6);
+      border-bottom: 1px solid var(--color-line);
+      border-radius: var(--radius-sheet);
+    }
+    dialog.bottom-sheet { inset: auto 0 var(--space-6); }
   }
 
   /* ---------- Sem rolagem horizontal; zoom de 200% ---------- */
@@ -404,6 +538,26 @@
       min-width: var(--target-min);
       min-height: var(--target-min);
     }
+    /* Controles primários: 48px de altura no toque (desktop intacto). */
+    .app-button--primary,
+    .app-button--danger,
+    button[type="submit"],
+    .state-action,
+    .channel-nav .app-button,
+    .channel-item,
+    .call-controls button,
+    .composer .app-button--primary,
+    .ui-confirm-actions button,
+    .bottom-sheet__footer button,
+    .ui-field-control {
+      min-height: var(--target-primary);
+    }
+    .ui-icon-button[data-variant="primary"],
+    .ui-icon-button[data-variant="danger"],
+    .composer .app-button--primary {
+      min-width: var(--target-primary);
+      min-height: var(--target-primary);
+    }
     /* 16px evita zoom automático do iOS ao focar o campo. */
     input,
     select,
@@ -420,6 +574,10 @@
     }
   }
   @media (max-width: 800px) {
+    /* Composer não encosta no notch/barra de gestos em paisagem. */
+    .composer {
+      margin-inline: max(8px, var(--safe-left)) max(8px, var(--safe-right));
+    }
     .state-empty,
     .feed .empty-channel {
       padding: var(--space-5) var(--space-3);
@@ -446,8 +604,9 @@
   }
   @media (max-width: 480px) {
     .state-toast {
-      right: var(--space-2);
-      bottom: var(--space-2);
+      right: max(var(--space-2), var(--safe-right));
+      left: max(var(--space-2), var(--safe-left));
+      bottom: max(var(--space-2), var(--safe-bottom));
       max-width: calc(100vw - 16px);
     }
     .state-empty :is(h2, h3) {
@@ -484,6 +643,23 @@
     }
   }
 
+  /* ---------- Contraste reforçado pedido pelo sistema ---------- */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-faint: var(--color-muted);
+      --color-line: #6b6e7d;
+    }
+    :focus-visible {
+      outline-width: 3px;
+      outline-offset: 3px;
+    }
+    .state-empty,
+    .bottom-sheet,
+    .state-toast {
+      border-color: var(--color-muted);
+    }
+  }
+
   /* ---------- Cores forçadas (Windows High Contrast) ---------- */
   @media (forced-colors: active) {
     :focus-visible {
@@ -499,13 +675,27 @@
     .state-success,
     .state-warning,
     .state-info,
-    .state-toast {
+    .state-toast,
+    .bottom-sheet,
+    .ui-field-control {
       border: 1px solid ButtonText;
     }
     .skeleton,
     .skeleton-line,
+    .skeleton-line-medium,
+    .skeleton-line-short,
+    .skeleton-channel-name,
+    .skeleton-channel-icon,
+    .skeleton-music-thumbnail,
+    .skeleton-member-avatar,
+    .skeleton-member-name,
+    .skeleton-profile-avatar,
     .skeleton-avatar {
       border: 1px solid GrayText;
+      background-image: none;
+    }
+    .bottom-sheet__handle {
+      background: ButtonText;
     }
     [aria-pressed="true"],
     [aria-selected="true"],
@@ -522,7 +712,8 @@
     .member-list,
     .composer,
     .skip-link,
-    .state-toast {
+    .state-toast,
+    .bottom-sheet {
       display: none !important;
     }
     body {

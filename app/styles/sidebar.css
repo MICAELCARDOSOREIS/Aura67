@@ -1,98 +1,233 @@
 /* Sidebar: rail de servidores, canais e dock do usuário (legado). */
 @layer components {
-/* Servidores, canais e conta */
-.workspace {
-  padding: 0;
-  width: 100%;
-  min-height: 0;
-  background: var(--surface-raised);
-}
-.server-rail .home-space {
-  background: url("/serra.svg") 68% center/cover;
-}
-.server-rail button::before {
-  content: "";
-  position: absolute;
-  height: 0;
-  border-radius: 0 6px 6px 0;
-  transition: height 0.16s;
-}
-@media (hover: hover) {
-  .server-rail button:hover::before {
-    height: 18px;
+  /* Servidores, canais e conta */
+  .workspace {
+    padding: 0;
+    width: 100%;
+    min-height: 0;
+    background: var(--surface-raised);
+  }
+  .server-rail .home-space {
+    background: url("/serra.svg") 68% center/cover;
+  }
+  .server-rail button::before {
+    content: "";
+    position: absolute;
+    height: 0;
+    border-radius: 0 6px 6px 0;
+    transition: height 0.16s;
+  }
+  @media (hover: hover) {
+    .server-rail button:hover::before {
+      height: 18px;
+    }
+  }
+  .server-picker {
+    background:
+      linear-gradient(#0d102890, transparent 55%),
+      url("/serra.svg") center/cover;
+  }
+  .server-picker select {
+    display: none;
+  }
+  .server-picker span,
+  .channel-nav span,
+  .user-dock strong,
+  .channel-heading h1 {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .server-picker svg,
+  .channel-heading svg,
+  .channel-nav svg,
+  .avatar {
+    flex: none;
+  }
+  .server-picker b {
+    background: #b32a3c;
+    border-radius: 20px;
+    padding: 2px 7px;
+  }
+  .member-list h2,
+  .feed h3 {
+    color: var(--quiet);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
+  }
+  .community-heading [aria-expanded="false"] svg {
+    transform: rotate(-90deg);
+  }
+  .channel-nav svg,
+  .channel-heading svg {
+    color: #a0a4ae;
+  }
+  @media (hover: hover) {
+    .channel-nav .app-button:hover:not(:disabled) {
+      background: #2b2c34;
+    }
+  }
+  .channel-nav[data-collapsed="true"] button[aria-pressed="false"] {
+    display: none;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: white;
+    font-weight: 650;
+  }
+  .user-dock .avatar,
+  .member-list .avatar {
+    position: relative;
+  }
+  .user-dock > div {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.15;
+    font-size: var(--font-size-sm);
+  }
+  .user-dock .app-button {
+    padding: 0;
   }
 }
-.server-picker {
-  background:
-    linear-gradient(#0d102890, transparent 55%),
-    url("/serra.svg") center/cover;
-}
-.server-picker select {
-  display: none;
-}
-.server-picker span,
-.channel-nav span,
-.user-dock strong,
-.channel-heading h1 {
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.server-picker svg,
-.channel-heading svg,
-.channel-nav svg,
-.avatar {
-  flex: none;
-}
-.server-picker b {
-  background: #b32a3c;
-  border-radius: 20px;
-  padding: 2px 7px;
-}
-.member-list h2,
-.feed h3 {
-  color: var(--quiet);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.035em;
-}
-.community-heading [aria-expanded="false"] svg {
-  transform: rotate(-90deg);
-}
-.channel-nav svg,
-.channel-heading svg {
-  color: #a0a4ae;
-}
-@media (hover: hover) {
-  .channel-nav .app-button:hover:not(:disabled) {
-    background: #2b2c34;
+
+/* ---------- Gaveta de navegação no celular (<= 800px) ----------
+   Fora de @layer de propósito: precisa vencer utilitários Tailwind
+   (camada utilities) de componentes que não são desta frente, como o
+   perfil no dock e o botão "Buscar canal". Escopo fechado na gaveta.
+   A gaveta sobrepõe o chat (não rouba largura), desliza da esquerda,
+   tem backdrop e respeita as áreas seguras. */
+@media (max-width: 800px) {
+  .nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    border: 0;
+    padding: 0;
+    background: rgb(5 6 10 / 62%);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    animation: nav-backdrop-in 180ms ease-out;
+  }
+  @keyframes nav-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  .mobile-nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    flex-direction: column;
+    width: min(340px, calc(100vw - 48px));
+    max-width: 100vw;
+    height: 100dvh;
+    padding-left: env(safe-area-inset-left);
+    background: var(--color-sidebar, #1a1b20);
+    box-shadow: 16px 0 44px rgb(0 0 0 / 55%);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition:
+      transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 240ms;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  .mobile-nav[data-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .nav-drawer-head {
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: max(6px, env(safe-area-inset-top)) 8px 6px 16px;
+    border-bottom: 1px solid var(--color-line, #3b3d47);
+    background: var(--color-sidebar, #1a1b20);
+    color: var(--color-ink, #f2f3f5);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .nav-drawer-body {
+    min-height: 0;
+  }
+  .mobile-nav .server-rail {
+    width: 64px;
+    padding-block: 10px max(10px, env(safe-area-inset-bottom));
+    background: var(--color-rail, #101116);
+  }
+  .mobile-nav .server-rail :is(a, button) {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .mobile-nav .toolbar {
+    min-width: 0;
+    background: var(--color-sidebar, #1a1b20);
+  }
+  /* O seletor <select> era o caminho antigo no celular; na gaveta quem
+     troca de servidor é o rail, então ele sai de cena. */
+  .mobile-nav .server-picker select {
+    display: none;
+  }
+  .mobile-nav .server-picker {
+    aspect-ratio: auto;
+    min-height: 56px;
+  }
+  /* Componentes de outras frentes escondidos no celular voltam na gaveta. */
+  .mobile-nav .find-channel {
+    display: flex;
+    min-height: 48px;
+  }
+  .mobile-nav .user-dock > div {
+    display: flex;
+  }
+  .mobile-nav .user-dock {
+    margin-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .mobile-nav .channel-nav {
+    flex-direction: column;
+    padding: 4px 8px max(8px, env(safe-area-inset-bottom));
+    background: transparent;
+    overscroll-behavior: contain;
+  }
+  .mobile-nav .channel-nav .app-button {
+    width: 100%;
+    max-width: 100%;
+  }
+  .mobile-nav .channel-nav .app-button[aria-current="true"] {
+    background: var(--color-surface-hover, #34353e);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 var(--color-cyan, #57c8e8);
+  }
+  .mobile-nav .voice-heading {
+    padding: 12px 10px 4px;
+    color: var(--color-quiet, #b5bac1);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.035em;
   }
 }
-.channel-nav[data-collapsed="true"] button[aria-pressed="false"] {
-  display: none;
-}
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  color: white;
-  font-weight: 650;
-}
-.user-dock .avatar,
-.member-list .avatar {
-  position: relative;
-}
-.user-dock > div {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.15;
-  font-size: var(--font-size-sm);
-}
-.user-dock .app-button {
-  padding: 0;
-}
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
+  .mobile-nav,
+  .mobile-nav[data-open="true"] {
+    transition: none;
+  }
+  .nav-backdrop {
+    animation: none;
+  }
 }

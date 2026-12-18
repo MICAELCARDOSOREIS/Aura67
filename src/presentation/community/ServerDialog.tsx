@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, ChevronRight, Link2, Plus, X } from "lucide-react";
 import { Button } from "../button";
 import type { useCommunity } from "../useCommunity";
+import { SheetHandle, sheetClass, useSheetDrag } from "./sheet";
+import { cx } from "../ui";
 
 type Intent = "choose" | "create" | "join";
 
@@ -22,6 +24,7 @@ export function ServerDialog({
   intent: Intent;
   setIntent: (value: Intent) => void;
 }) {
+  const drag = useSheetDrag(() => dialog.current?.close());
   const createInput = useRef<HTMLInputElement>(null);
   const joinInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -32,11 +35,23 @@ export function ServerDialog({
   return (
     <dialog
       ref={dialog}
-      className="community-dialog fixed inset-0 m-auto max-h-[min(82dvh,560px)] w-[min(560px,calc(100vw-28px))] overflow-auto rounded-2xl border border-line bg-surface-raised p-0 text-ink shadow-2xl"
+      data-sheet
+      className={cx(
+        "community-dialog fixed inset-0 m-auto max-h-[min(82dvh,560px)] w-[min(560px,calc(100vw-28px))] flex-col overflow-hidden rounded-2xl border border-line bg-surface-raised p-0 text-ink shadow-2xl open:flex",
+        sheetClass,
+      )}
       aria-labelledby="server-intent-title"
-      onClose={() => setIntent("choose")}
+      aria-describedby={vm.notice ? "server-dialog-notice" : undefined}
+      onClose={() => {
+        if (dialog.current) dialog.current.style.transform = "";
+        setIntent("choose");
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialog.current?.close();
+      }}
     >
-      <header className="flex items-start justify-between gap-4 border-b border-line p-5">
+      <SheetHandle drag={drag} />
+      <header className="flex flex-none items-start justify-between gap-3 border-b border-line p-5 max-[640px]:px-4 max-[640px]:pb-4 max-[640px]:pt-1">
         <div>
           <h2 className="m-0" id="server-intent-title">
             {intent === "choose"
@@ -55,6 +70,7 @@ export function ServerDialog({
         </div>
         <Button
           variant="ghost"
+          className="flex-none max-[640px]:min-h-12 max-[640px]:min-w-12"
           aria-label="Fechar"
           title="Fechar (Esc)"
           onClick={() => dialog.current?.close()}
@@ -62,7 +78,7 @@ export function ServerDialog({
           <X size={20} />
         </Button>
       </header>
-      <div className="grid gap-3 p-5">
+      <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain p-5 max-[640px]:px-4 max-[640px]:pb-[max(20px,env(safe-area-inset-bottom))]">
         {intent === "choose" && (
           <div className="server-intent-grid">
             <button
@@ -131,21 +147,26 @@ export function ServerDialog({
               ref={createInput}
               id="server-create-name"
               name="name"
-              className="min-h-11 rounded-lg border border-line bg-canvas px-3 text-ink"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-ink max-[640px]:min-h-12 max-[640px]:text-base"
               placeholder="Ex.: Clube de leitura"
               maxLength={48}
+              autoComplete="off"
+              aria-describedby={vm.notice ? "server-dialog-notice" : undefined}
               required
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 max-[640px]:grid max-[640px]:grid-cols-[auto_minmax(0,1fr)]">
               <Button
                 type="button"
                 variant="ghost"
+                className="max-[640px]:min-h-12"
                 onClick={() => setIntent("choose")}
               >
                 <ArrowLeft size={16} />
                 Voltar
               </Button>
-              <Button disabled={vm.busy}>Criar comunidade</Button>
+              <Button disabled={vm.busy} className="max-[640px]:min-h-12">
+                Criar comunidade
+              </Button>
             </div>
           </form>
         )}
@@ -169,29 +190,39 @@ export function ServerDialog({
             <input
               ref={joinInput}
               id="community-join"
-              className="min-h-11 rounded-lg border border-line bg-canvas px-3 text-ink"
+              className="min-h-11 w-full min-w-0 rounded-lg border border-line bg-canvas px-3 text-ink max-[640px]:min-h-12 max-[640px]:text-base"
               value={joinValue}
               onChange={(event) => setJoinValue(event.target.value)}
               placeholder="Cole o link ou código"
               maxLength={512}
               autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-describedby={vm.notice ? "server-dialog-notice" : undefined}
               required
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 max-[640px]:grid max-[640px]:grid-cols-[auto_minmax(0,1fr)]">
               <Button
                 type="button"
                 variant="ghost"
+                className="max-[640px]:min-h-12"
                 onClick={() => setIntent("choose")}
               >
                 <ArrowLeft size={16} />
                 Voltar
               </Button>
-              <Button disabled={vm.busy}>Entrar na comunidade</Button>
+              <Button disabled={vm.busy} className="max-[640px]:min-h-12">
+                Entrar na comunidade
+              </Button>
             </div>
           </form>
         )}
         {vm.notice && (
-          <p className="m-0 text-sm text-muted" role="status">
+          <p
+            id="server-dialog-notice"
+            className="m-0 text-sm text-muted"
+            role="status"
+          >
             {vm.notice}
           </p>
         )}

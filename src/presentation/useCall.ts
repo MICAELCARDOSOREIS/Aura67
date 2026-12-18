@@ -63,14 +63,10 @@ export function useCall(room: string, nickname: string) {
           tell("");
         }
       })
-      .catch((error) => {
+      .catch(() => {
         if (!controller.signal.aborted) {
           setConnectError(true);
-          tell(
-            error instanceof Error && error.message
-              ? error.message
-              : "Chamada indisponível. Verifique se o canal está configurado.",
-          );
+          tell("Chamada indisponível. Verifique sua conexão e tente entrar de novo.");
         }
       });
     return () => {
@@ -132,6 +128,10 @@ export function useCall(room: string, nickname: string) {
     role,
     audience: role === "audience",
     viewers: media.audience ?? 0,
+    /** Tela + câmera ao mesmo tempo: câmera em PiP sobre a tela. */
+    facecam: Boolean(media.facecam ?? (media.screen && media.video)),
+    /** Quem está compartilhando a tela (para o texto da audiência). */
+    liveParticipant: media.participants?.find((p) => p.live),
     enter: () => {
       if (choice !== "video") setMode(choice);
       setRole(choice === "video" ? "participant" : "host");

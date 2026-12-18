@@ -73,4 +73,41 @@
   gap: var(--space-3);
   color: var(--muted);
 }
+
+/* Celular: painel de entrada em largura total, campos e botões de
+   48px e respiro para a área segura inferior. */
+@media (max-width: 640px) {
+  .auth-panel {
+    width: 100%;
+    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+    border-inline: 0;
+  }
+  .welcome.auth-panel {
+    padding: 24px 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .auth-panel h1 {
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  .auth-form {
+    gap: 12px;
+  }
+  .auth-form input,
+  .auth-form .app-button,
+  .auth-actions .app-button {
+    min-height: 48px;
+  }
+  .auth-form input {
+    font-size: var(--font-size-base);
+  }
+  .auth-notice[role="alert"] {
+    color: #ffc2b8;
+  }
+}
+@media (max-width: 430px) {
+  .auth-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
 }

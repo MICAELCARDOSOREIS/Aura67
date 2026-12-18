@@ -3,8 +3,10 @@
  * Biblioteca de apresentação do aura67 (identidade roxo/ciano própria).
  * Só apresentação: nenhum estado de domínio, nenhuma chamada de rede.
  * Tokens vêm do @theme de app/style.css (rail/sidebar/chat/elevated/hover/
- * active/input/faint/quiet/accent/cyan...). Alvos de toque ≥44px, foco
- * visível ciano, transições apenas com motion-safe (reduced-motion ok).
+ * active/input/faint/quiet/accent/cyan...). Alvos de toque ≥44px
+ * (primários ≥48px no mobile, via states.css), foco visível ciano,
+ * transições apenas com motion-safe (reduced-motion ok). Textos sempre
+ * em português claro, sem termos técnicos de depuração.
  */
 import {
   cloneElement,
@@ -27,6 +29,7 @@ import {
   Info,
   LoaderCircle,
   RotateCcw,
+  X,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
@@ -38,7 +41,8 @@ export function cx(...parts: Array<string | false | null | undefined>) {
 
 /** Foco visível único da casa: anel ciano de alto contraste sobre fundo escuro. */
 export const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
+  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-cyan " +
+  "focus-visible:shadow-[0_0_0_5px_rgb(87_200_232/35%)]";
 
 /* ------------------------------------------------------------------ Avatar */
 
@@ -46,11 +50,11 @@ export type Presence =
   "Online" | "Ausente" | "Ocupado" | "Invisível" | "Offline";
 
 export const presenceMeta: Record<Presence, { dot: string; label: string }> = {
-  Online: { dot: "bg-green", label: "Online" },
+  Online: { dot: "bg-green", label: "Disponível" },
   Ausente: { dot: "bg-[#f5b544]", label: "Ausente" },
   Ocupado: { dot: "bg-red", label: "Ocupado" },
   Invisível: { dot: "bg-faint", label: "Invisível" },
-  Offline: { dot: "bg-faint", label: "Offline" },
+  Offline: { dot: "bg-faint", label: "Desconectado" },
 };
 
 /** Primeira letra visível do nome (respeita grafemas/emoji), maiúscula. */
@@ -133,7 +137,7 @@ export function Avatar({
           "ring-2 ring-cyan ring-offset-2 ring-offset-chat motion-safe:transition-shadow",
         className,
       )}
-      title={!decorative && status ? presenceMeta[status].label : undefined}
+      title={!decorative && status ? label : undefined}
       data-presence={status}
       {...(decorative
         ? { "aria-hidden": true }
@@ -174,8 +178,10 @@ const iconButtonVariants = {
 } as const;
 
 /**
- * Botão só de ícone: `label` vira aria-label E tooltip (title).
- * Alvo mínimo de 44×44px; `badge` é contador visual (inclua no label).
+ * Botão só de ícone: `label` vira aria-label E tooltip (title), sempre
+ * em português claro (ex.: "Fechar fila de música"). Alvo mínimo de
+ * 44×44px; variantes primary/danger sobem para 48px no mobile.
+ * `badge` é contador visual (inclua a contagem no label).
  */
 export function IconButton({
   label,
@@ -196,10 +202,11 @@ export function IconButton({
   return (
     <button
       type={type}
+      data-variant={variant}
       aria-label={label}
       title={tooltip ?? label}
       className={cx(
-        "relative inline-grid size-11 flex-none place-items-center rounded-xl",
+        "ui-icon-button relative inline-grid size-11 flex-none place-items-center rounded-xl",
         "motion-safe:transition-[background-color,color,border-radius,transform] motion-safe:duration-150",
         "motion-safe:active:scale-95 disabled:pointer-events-none disabled:opacity-45",
         focusRing,
@@ -300,7 +307,16 @@ export function SectionHeader({
           className="m-0 flex flex-wrap items-center gap-2 text-base font-bold leading-6 text-ink"
         >
           {title}
-          {count !== undefined && <Badge tone="accent">{count}</Badge>}
+          {count !== undefined && (
+            <>
+              <span aria-hidden="true">
+                <Badge tone="accent">{count}</Badge>
+              </span>
+              <span className="sr-only">
+                {`, ${count} ${count === 1 ? "item" : "itens"}`}
+              </span>
+            </>
+          )}
         </Heading>
         {description && (
           <p className="m-0 mt-0.5 text-sm leading-5 text-muted">
@@ -346,7 +362,7 @@ export function Skeleton({
     <span
       aria-hidden="true"
       className={cx(
-        "block bg-hover motion-safe:animate-pulse",
+        "skeleton block bg-hover motion-safe:animate-pulse",
         circle ? "rounded-full" : "rounded-lg",
         className,
       )}
@@ -373,7 +389,11 @@ export function SkeletonRows({
     >
       {label && <span className="sr-only">{label}</span>}
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} aria-hidden="true" className="flex items-center gap-3 p-1">
+        <div
+          key={i}
+          aria-hidden="true"
+          className="flex min-h-12 items-center gap-3 p-1"
+        >
           <Skeleton circle className="size-10 flex-none" />
           <div className="grid flex-1 gap-1.5">
             <Skeleton className={cx("h-3.5", i % 2 ? "w-2/5" : "w-3/5")} />
@@ -419,9 +439,11 @@ export function EmptyState({
             <Icon size={26} />
           </span>
         ))}
-      <h3 className="m-0 mt-1 text-base font-bold text-ink">{title}</h3>
+      <h3 className="m-0 mt-1 text-base font-bold text-ink [text-wrap:balance]">
+        {title}
+      </h3>
       {description && (
-        <p className="m-0 max-w-md text-sm leading-6 text-muted">
+        <p className="m-0 max-w-md text-sm leading-6 text-muted [text-wrap:pretty]">
           {description}
         </p>
       )}
@@ -461,9 +483,11 @@ export function ErrorState({
       >
         <XCircle size={24} />
       </span>
-      <h3 className="m-0 text-base font-bold text-ink">{title}</h3>
+      <h3 className="m-0 text-base font-bold text-ink [text-wrap:balance]">
+        {title}
+      </h3>
       {message && (
-        <p className="m-0 max-w-md text-sm leading-6 text-[#f0c9c2]">
+        <p className="m-0 max-w-md text-sm leading-6 text-[#f0c9c2] [text-wrap:pretty]">
           {message}
         </p>
       )}
@@ -472,11 +496,11 @@ export function ErrorState({
           type="button"
           variant="ghost"
           className="mt-1 border border-line bg-elevated"
-          disabled={busy}
+          busy={busy}
           onClick={onRetry}
         >
-          <RotateCcw size={16} aria-hidden="true" />
-          {retryLabel}
+          {!busy && <RotateCcw size={16} aria-hidden="true" />}
+          {busy ? "Tentando de novo…" : retryLabel}
         </Button>
       )}
     </div>
@@ -528,8 +552,9 @@ export function Notice({
     <div
       role={assertive ? "alert" : "status"}
       aria-live={assertive ? "assertive" : "polite"}
+      aria-atomic="true"
       className={cx(
-        "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border px-3 py-2.5 text-sm leading-5",
+        "ui-notice flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border px-3 py-2.5 text-sm leading-5",
         meta.box,
         className,
       )}
@@ -548,10 +573,11 @@ export function Notice({
 /* ------------------------------------------------------------------- Field */
 
 export const inputClass =
-  "min-h-11 w-full min-w-0 rounded-xl border border-line bg-input px-3 py-2 text-[15px] text-ink " +
+  "ui-field-control min-h-11 w-full min-w-0 rounded-xl border border-line bg-input px-3 py-2 text-[15px] text-ink " +
   "placeholder:text-faint motion-safe:transition-[border-color,box-shadow] motion-safe:duration-150 " +
-  "hover:border-[#4a4d5c] focus-visible:border-accent-soft focus-visible:outline-none " +
-  "focus-visible:ring-2 focus-visible:ring-accent-soft/40 disabled:cursor-not-allowed disabled:opacity-50 " +
+  "hover:border-[#4a4d5c] focus-visible:border-cyan focus-visible:outline-3 " +
+  "focus-visible:outline-offset-1 focus-visible:outline-cyan focus-visible:ring-4 focus-visible:ring-cyan/25 " +
+  "disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-[invalid=true]:border-[#e06c75] aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-[#e06c75]/30";
 
 export function Input({
@@ -596,6 +622,7 @@ export function Field({
   className?: string;
   children: ReactElement<{
     id?: string;
+    required?: boolean;
     "aria-describedby"?: string;
     "aria-invalid"?: boolean;
   }>;
@@ -625,11 +652,17 @@ export function Field({
           )}
         >
           {label}
+          {children.props.required && (
+            <>
+              <span aria-hidden="true" className="text-[#ffc2b8]">
+                {" *"}
+              </span>
+              <span className="sr-only"> (obrigatório)</span>
+            </>
+          )}
         </label>
         {counter && (
-          <span aria-hidden="true" className="text-xs tabular-nums text-quiet">
-            {counter}
-          </span>
+          <span className="text-xs tabular-nums text-quiet">{counter}</span>
         )}
       </div>
       {control}
@@ -661,7 +694,10 @@ export function Field({
 /**
  * Confirmação destrutiva clara sobre <dialog> nativo: foco inicial no
  * Cancelar (opção segura), Esc/clique fora cancelam, foco retorna ao
- * elemento que abriu. Controlado por `open`.
+ * elemento que abriu. Controlado por `open`. No celular é folha inferior
+ * (.bottom-sheet de states.css: largura total, encostada embaixo, alça
+ * decorativa e área segura); no desktop, cartão flutuante. Ações com
+ * alvo mínimo de 48px.
  */
 export function ConfirmDialog({
   open,
@@ -708,11 +744,8 @@ export function ConfirmDialog({
       ref={dialog}
       aria-labelledby={`${uid}-title`}
       aria-describedby={`${uid}-description`}
-      className={cx(
-        "fixed inset-0 m-auto w-[min(420px,calc(100vw-32px))] rounded-3xl border border-line",
-        "bg-elevated p-0 text-ink shadow-[var(--shadow-modal)]",
-        "backdrop:bg-black/70 backdrop:backdrop-blur-[2px]",
-      )}
+      aria-busy={busy || undefined}
+      className="bottom-sheet ui-confirm-dialog sm:max-w-[420px]"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onClose();
@@ -721,7 +754,8 @@ export function ConfirmDialog({
         if (event.target === event.currentTarget && !busy) onClose();
       }}
     >
-      <div className="grid gap-3 p-5">
+      <div aria-hidden="true" className="bottom-sheet__handle" />
+      <div className="grid gap-3">
         <span
           aria-hidden="true"
           className={cx(
@@ -742,12 +776,12 @@ export function ConfirmDialog({
         >
           {description}
         </p>
-        <div className="mt-1 flex flex-wrap justify-end gap-2">
+        <div className="ui-confirm-actions mt-1 flex flex-wrap justify-end gap-2 max-[480px]:[&>button]:flex-1">
           <Button
             ref={cancel}
             type="button"
             variant="ghost"
-            className="border border-line bg-hover"
+            className="min-h-12 min-w-12 border border-line bg-hover px-4"
             disabled={busy}
             onClick={onClose}
           >
@@ -756,16 +790,10 @@ export function ConfirmDialog({
           <Button
             type="button"
             variant={tone === "danger" ? "danger" : "default"}
-            disabled={busy}
+            className="min-h-12 min-w-12 px-4"
+            busy={busy}
             onClick={onConfirm}
           >
-            {busy && (
-              <LoaderCircle
-                size={16}
-                aria-hidden="true"
-                className="motion-safe:animate-spin"
-              />
-            )}
             {confirmLabel}
           </Button>
         </div>
@@ -780,6 +808,7 @@ export function Spinner({ label = "Carregando…" }: { label?: string }) {
   return (
     <span
       role="status"
+      aria-live="polite"
       className="inline-flex items-center gap-2 text-sm text-muted"
     >
       <LoaderCircle
@@ -787,7 +816,7 @@ export function Spinner({ label = "Carregando…" }: { label?: string }) {
         aria-hidden="true"
         className="text-accent-soft motion-safe:animate-spin"
       />
-      {label}
+      {label || <span className="sr-only">Carregando…</span>}
     </span>
   );
 }
@@ -797,5 +826,130 @@ export function Kbd({ children }: { children: ReactNode }) {
     <kbd className="rounded-md border border-line bg-elevated px-1.5 py-0.5 font-sans text-[11px] font-semibold text-quiet shadow-[0_2px_0_rgb(0_0_0/35%)]">
       {children}
     </kbd>
+  );
+}
+
+/* --------------------------------------------------------- Toast e folha */
+
+/**
+ * Aviso flutuante transitório (toast): visual de .state-toast, com live
+ * region educada (assertiva só para erro). Quem chama decide quando
+ * mostrar/esconder; o texto deve ser curto e em português claro.
+ */
+export function Toast({
+  tone = "info",
+  action,
+  className,
+  children,
+}: {
+  tone?: keyof typeof noticeTones;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  const meta = noticeTones[tone];
+  const Icon = meta.icon;
+  const assertive = tone === "error";
+  return (
+    <div
+      role={assertive ? "alert" : "status"}
+      aria-live={assertive ? "assertive" : "polite"}
+      aria-atomic="true"
+      className={cx(
+        "state-toast",
+        `state-toast--${tone}`,
+        "flex flex-wrap items-center gap-x-2.5 gap-y-1.5",
+        className,
+      )}
+    >
+      <Icon
+        size={17}
+        aria-hidden="true"
+        className={cx("flex-none", meta.iconClass)}
+      />
+      <span className="min-w-0 flex-1">{children}</span>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * Folha inferior reutilizável sobre <dialog> nativo: encosta embaixo no
+ * mobile, vira cartão centrado no desktop (CSS .bottom-sheet em
+ * states.css). Esc e clique fora fecham, o foco vai para o botão
+ * Fechar e retorna a quem abriu. Controlada por `open`.
+ */
+export function BottomSheet({
+  open,
+  title,
+  description,
+  closeLabel = "Fechar",
+  footer,
+  className,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  description?: string;
+  closeLabel?: string;
+  footer?: ReactNode;
+  className?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const uid = useId();
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      el.showModal();
+      close.current?.focus();
+    } else if (!open && el.open) {
+      el.close();
+      opener.current?.focus();
+    }
+  }, [open]);
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={`${uid}-title`}
+      aria-describedby={description ? `${uid}-description` : undefined}
+      className={cx("bottom-sheet", className)}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div aria-hidden="true" className="bottom-sheet__handle" />
+      <div className="bottom-sheet__header">
+        <div className="min-w-0 flex-1">
+          <h2 id={`${uid}-title`}>{title}</h2>
+          {description && (
+            <p
+              id={`${uid}-description`}
+              className="m-0 mt-1 text-sm leading-6 text-muted [text-wrap:pretty]"
+            >
+              {description}
+            </p>
+          )}
+        </div>
+        <IconButton ref={close} label={closeLabel} onClick={onClose}>
+          <X size={20} aria-hidden="true" />
+        </IconButton>
+      </div>
+      <div className="bottom-sheet__body">{children}</div>
+      {footer && <div className="bottom-sheet__footer">{footer}</div>}
+    </dialog>
   );
 }

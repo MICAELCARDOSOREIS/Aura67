@@ -1,24 +1,115 @@
-/* Responsividade da camada profissional (breakpoints finais). */
-@layer components {
-/* ---------- Responsividade ---------- */
+/* Responsividade final: breakpoints do celular (360–430px, vale até
+   800px). Fora de @layer de propósito e com escopo fechado, para
+   vencer utilitários/camadas de outras frentes só nestes seletores.
+   A gaveta mora em sidebar.css; o chat, em chat.css. */
 @media (max-width: 1100px) {
-  .member-list { width: 220px; }
-  .channel-search input { width: 120px; }
-  .channel-search input:focus { width: 190px; }
+  .member-list {
+    width: 220px;
+  }
+  .channel-search input {
+    width: 120px;
+  }
+  .channel-search input:focus {
+    width: 190px;
+  }
 }
+
 @media (max-width: 800px) {
-  .server-rail { width: auto; background: var(--bg-rail); }
-  .server-rail :is(a, button) { width: 40px; height: 40px; }
-  .toolbar { background: var(--bg-sidebar); }
-  .channel-nav { background: var(--bg-sidebar); padding: 4px 6px; }
-  .channel-nav .app-button { min-height: 40px; font-size: var(--font-size-md); }
-  .conversation-head { padding: 0 8px; }
-  .channel-search input { width: 92px; font-size: var(--font-size-base); }
-  .message { padding-inline: 12px; }
-  .composer { margin-inline: 8px; border-radius: var(--radius-md); }
-  .member-list { width: min(260px, 82vw); box-shadow: var(--shadow-pop); }
-  .call-player .call-controls button { min-width: 44px; min-height: 44px; }
-  .channel-call .call-player .call-stage { min-height: min(40dvh, 260px); border-radius: var(--radius-md); }
-  .call-stage > .direct-grid { grid-template-columns: 1fr; padding: 6px; gap: 6px; }
+  /* Sem rolagem horizontal da página; o chat ocupa a largura toda
+     porque a navegação virou gaveta sobreposta. */
+  html,
+  body {
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+  .community-shell {
+    width: 100%;
+    max-width: 100vw;
+  }
+  .channel-nav .app-button {
+    min-height: 48px;
+    font-size: var(--font-size-md, 15px);
+  }
+  .conversation-head {
+    min-height: 56px;
+  }
+  .message {
+    padding-inline: 10px;
+  }
+  .composer {
+    margin-inline: 8px;
+    border-radius: 16px;
+  }
+  .member-list {
+    width: min(300px, 88vw);
+    box-shadow: var(--shadow-pop, 0 12px 32px rgb(0 0 0 / 45%));
+  }
+  .call-player .call-controls button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+  .channel-call .call-player .call-stage {
+    min-height: min(40dvh, 260px);
+    border-radius: var(--radius-md, 10px);
+  }
+  .call-stage > .direct-grid {
+    grid-template-columns: 1fr;
+    padding: 6px;
+    gap: 6px;
+  }
+  /* Foco sempre visível também por toque/teclado externo. */
+  .nav-open-button:focus-visible,
+  .nav-drawer-close:focus-visible,
+  .mobile-nav :focus-visible,
+  .conversation-head :focus-visible,
+  .composer :focus-visible {
+    outline: 2px solid var(--color-cyan, #57c8e8);
+    outline-offset: 2px;
+  }
 }
+
+/* Faixa alvo do celular: 360–430px. */
+@media (max-width: 430px) {
+  .conversation-head {
+    gap: 2px;
+  }
+  .channel-heading h1 {
+    font-size: 15px;
+  }
+  .welcome {
+    padding-inline: 16px;
+  }
+  .feed .welcome {
+    margin-inline: 8px;
+  }
+  .onboarding-step {
+    padding: 12px;
+  }
+  .search-summary select {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 360px) {
+  .message {
+    padding-inline: 8px;
+    gap: 8px;
+  }
+  .composer {
+    margin-inline: 6px;
+  }
+  .day-divider {
+    margin-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav,
+  .nav-backdrop,
+  .message-tools,
+  .composer,
+  .channel-search input {
+    animation: none;
+    transition: none;
+  }
 }

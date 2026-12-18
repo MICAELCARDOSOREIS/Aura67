@@ -10,7 +10,7 @@ export function Landscape({ className = "" }: { className?: string }) {
   const star = `star-${uid}`;
   return (
     <svg
-      className={`landscape h-auto w-full max-w-[440px] ${className}`}
+      className={`landscape block h-auto w-full max-w-[440px] ${className}`}
       viewBox="0 0 400 200"
       aria-hidden="true"
       focusable="false"

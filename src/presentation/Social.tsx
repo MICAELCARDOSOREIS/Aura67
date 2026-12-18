@@ -99,7 +99,7 @@ export function Profile({
     >
       <label
         className={cx(
-          "group relative flex min-h-11 min-w-11 cursor-pointer items-center gap-3 rounded-xl",
+          "group relative flex min-h-11 min-w-11 cursor-pointer items-center gap-3 rounded-xl max-[640px]:min-h-12",
           "motion-safe:transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cyan",
           !settings && "justify-center",
           settings &&
@@ -111,7 +111,7 @@ export function Profile({
           <Avatar id={user} name={name} size={settings ? "lg" : "md"} />
           <span
             aria-hidden="true"
-            className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-accent text-white opacity-0 ring-2 ring-sidebar motion-safe:transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-accent text-white opacity-0 ring-2 ring-sidebar motion-safe:transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-[640px]:size-6 max-[640px]:opacity-100"
           >
             <Camera size={11} />
           </span>
@@ -148,6 +148,7 @@ export function Profile({
           <Field label="Seu status">
             <Select
               aria-label="Status"
+              className="max-[640px]:min-h-12 max-[640px]:text-base"
               id={`profile-presence-${user}`}
               value={vm.presence}
               disabled={vm.saving}
@@ -167,7 +168,7 @@ export function Profile({
             <button
               type="button"
               className={cx(
-                "flex min-h-11 w-full items-center gap-1.5 rounded-lg px-1.5 text-left text-[13px] text-quiet",
+                "flex min-h-11 w-full items-center gap-1.5 rounded-lg px-1.5 text-left text-[13px] text-quiet max-[640px]:min-h-12 max-[640px]:text-sm",
                 "motion-safe:transition-colors hover:bg-hover hover:text-white disabled:opacity-50",
                 focusRing,
               )}
@@ -186,7 +187,12 @@ export function Profile({
               popover="auto"
               role="menu"
               aria-label="Alterar status"
-              className="w-56 rounded-2xl border border-line bg-sidebar p-1.5 shadow-[var(--shadow-pop)]"
+              className={cx(
+                "presence-menu w-56 rounded-2xl border border-line bg-sidebar p-1.5 shadow-[var(--shadow-pop)]",
+                "max-[640px]:inset-x-0 max-[640px]:top-auto max-[640px]:bottom-0 max-[640px]:m-0 max-[640px]:w-full max-[640px]:max-w-none",
+                "max-[640px]:rounded-t-3xl max-[640px]:rounded-b-none max-[640px]:border-x-0 max-[640px]:border-b-0 max-[640px]:p-3",
+                "max-[640px]:pb-[max(12px,env(safe-area-inset-bottom))]",
+              )}
               onKeyDown={(event) => {
                 const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
                 if (!keys.includes(event.key)) return;
@@ -219,7 +225,7 @@ export function Profile({
                   aria-checked={vm.presence === option}
                   disabled={vm.saving}
                   className={cx(
-                    "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm text-muted",
+                    "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm text-muted max-[640px]:min-h-12 max-[640px]:text-[15px]",
                     "motion-safe:transition-colors hover:bg-accent hover:text-white",
                     "aria-checked:bg-hover aria-checked:font-semibold aria-checked:text-white disabled:opacity-50",
                     focusRing,
@@ -252,7 +258,7 @@ export function Profile({
             vm.error ? (
               <button
                 className={cx(
-                  "min-h-11 rounded-lg px-2 font-semibold underline underline-offset-2 disabled:opacity-50",
+                  "min-h-11 rounded-lg px-2 font-semibold underline underline-offset-2 disabled:opacity-50 max-[640px]:min-h-12",
                   focusRing,
                 )}
                 type="button"

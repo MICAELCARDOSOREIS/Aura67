@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, Radio, Square, Users, Video } from "lucide-react";
 import { Button } from "./button";
+import { ConnectionQuality, type ConnectionQualityLevel } from "./ConnectionQuality";
 import { formatLiveDuration, MESH_AUDIENCE_LIMIT } from "../domain/live";
 import {
   currentLiveUserId,
@@ -28,9 +29,13 @@ export function AudienceBroadcast({
   nickname,
   active,
   sharing,
+  facecam = false,
   audience,
   viewers,
   direct,
+  connectionLevel,
+  connectionReason,
+  networkWarning,
   onGoLive,
   onWatch,
   onStopLive,
@@ -42,9 +47,14 @@ export function AudienceBroadcast({
   nickname: string;
   active: boolean;
   sharing: boolean;
+  /** Tela + câmera ao mesmo tempo (facecam sobre a tela). */
+  facecam?: boolean;
   audience: boolean;
   viewers: number;
   direct: boolean;
+  connectionLevel?: ConnectionQualityLevel;
+  connectionReason?: string;
+  networkWarning?: string;
   onGoLive: () => void;
   onWatch: () => void;
   onStopLive: () => void;
@@ -107,13 +117,8 @@ export function AudienceBroadcast({
           setNotice("");
         }
       })
-      .catch((error) => {
-        if (alive)
-          setNotice(
-            error instanceof Error
-              ? error.message
-              : "Não foi possível anunciar a live.",
-          );
+      .catch(() => {
+        if (alive) setNotice("Não foi possível anunciar a live.");
       });
     const timer = window.setInterval(() => {
       void heartbeatLivePresence(room).catch(() =>
@@ -155,7 +160,9 @@ export function AudienceBroadcast({
                   <span className="rounded bg-[#b02a30] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                     Ao vivo
                   </span>
-                  {hostName} em {title}
+                  {mine
+                    ? `Você está compartilhando sua tela em ${title}`
+                    : `${hostName} está compartilhando a tela em ${title}`}
                   {duration && (
                     <span className="font-normal text-muted" aria-label={`há ${duration}`}>
                       · {duration}
@@ -168,9 +175,11 @@ export function AudienceBroadcast({
             </h3>
             <p className="m-0 text-xs text-muted" role="status">
               {sharing
-                ? viewers > 0
-                  ? `${viewers} ${viewers === 1 ? "pessoa assistindo" : "pessoas assistindo"} agora.`
-                  : "Você está ao vivo. Quem entrar assiste sem ocupar vaga da chamada."
+                ? `${facecam ? "Sua câmera aparece sobre a tela. " : "Ligue a câmera para aparecer sobre a tela. "}${
+                    viewers > 0
+                      ? `${viewers} ${viewers === 1 ? "pessoa assistindo" : "pessoas assistindo"} agora.`
+                      : "Você está ao vivo. Quem entrar assiste sem ocupar vaga da chamada."
+                  }`
                 : audience
                   ? "Você está assistindo. Seu microfone e sua câmera ficam desligados."
                   : broadcast
@@ -182,31 +191,34 @@ export function AudienceBroadcast({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {active && connectionLevel && (
+            <ConnectionQuality compact level={connectionLevel} reason={connectionReason} />
+          )}
           {sharing && viewers > 0 && (
             <span className="inline-flex items-center gap-1 text-sm text-muted" aria-label={`${viewers} assistindo`}>
               <Users size={16} aria-hidden="true" /> {viewers}
             </span>
           )}
           {!active && !broadcast && (
-            <Button type="button" className="min-h-10" onClick={onGoLive}>
+            <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onGoLive}>
               <Video size={17} aria-hidden="true" />
               Entrar ao vivo
             </Button>
           )}
           {!active && broadcast && !mine && (
-            <Button type="button" className="min-h-10" onClick={onWatch}>
+            <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onWatch}>
               <Eye size={17} aria-hidden="true" />
               Assistir ao vivo
             </Button>
           )}
           {sharing && (
-            <Button type="button" className="stop-live min-h-10" onClick={onStopLive}>
+            <Button type="button" className="stop-live min-h-12 min-w-12 px-4" aria-label="Encerrar live e parar de compartilhar a tela" onClick={onStopLive}>
               <Square size={15} aria-hidden="true" />
               Encerrar live
             </Button>
           )}
           {audience && active && (
-            <Button type="button" variant="ghost" className="min-h-10" onClick={onLeaveAudience}>
+            <Button type="button" variant="ghost" className="min-h-12 min-w-12 px-4" aria-label="Sair da audiência" onClick={onLeaveAudience}>
               Sair da audiência
             </Button>
           )}
@@ -215,6 +227,11 @@ export function AudienceBroadcast({
       {broadcast && mine && !sharing && (
         <p className="mb-0 mt-2 text-xs text-muted">
           Esta live foi anunciada em outra janela. Encerre pela janela que está transmitindo.
+        </p>
+      )}
+      {active && networkWarning && (
+        <p className="mb-0 mt-2 text-xs text-muted" role="status">
+          {networkWarning}
         </p>
       )}
       {notice && (

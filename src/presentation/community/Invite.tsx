@@ -61,7 +61,7 @@ export function Invite({
       {code ? (
         <Field label={web ? "Link do convite" : "Código do convite"} hideLabel>
           <Input
-            className="font-mono text-[13px]"
+            className="font-mono text-[13px] max-[640px]:min-h-12 max-[640px]:text-sm"
             readOnly
             aria-label="Convite gerado"
             value={value}
@@ -78,15 +78,23 @@ export function Invite({
           Nenhum convite ativo. Gere um para compartilhar.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-[640px]:grid max-[640px]:grid-cols-2">
         {code && (
-          <Button data-invite-action onClick={copy}>
+          <Button
+            data-invite-action
+            className="max-[640px]:min-h-12"
+            onClick={copy}
+          >
             <Copy size={16} aria-hidden="true" />
             {web ? "Copiar link" : "Copiar código"}
           </Button>
         )}
         {code && typeof navigator.share === "function" && (
-          <Button variant="outline" onClick={share}>
+          <Button
+            variant="outline"
+            className="max-[640px]:min-h-12"
+            onClick={share}
+          >
             <Share2 size={16} aria-hidden="true" />
             Compartilhar
           </Button>
@@ -95,7 +103,11 @@ export function Invite({
           data-invite-action
           disabled={busy}
           variant={code ? "ghost" : "default"}
-          className={code ? "border border-line" : undefined}
+          className={
+            code
+              ? "border border-line max-[640px]:col-span-2 max-[640px]:min-h-12"
+              : "max-[640px]:col-span-2 max-[640px]:min-h-12"
+          }
           onClick={generate}
         >
           {code ? "Novo convite" : "Gerar convite"}
