@@ -1,4 +1,9 @@
 import type { ShareMode } from "../domain/call";
+import {
+  audienceQuality,
+  LIVE_ROOM_FULL_MESSAGE,
+  type CallRole,
+} from "../domain/live";
 import type { CallSession } from "./call";
 
 export type Device = "audio" | "video";
@@ -17,6 +22,9 @@ export type MediaState = {
   video: boolean;
   screen: boolean;
   peers: number;
+  /** Espectadores somente-recepção assistindo à live. */
+  audience?: number;
+  role?: CallRole;
   videoPeers?: number;
   gameAudio?: boolean;
   speaking?: boolean;
@@ -25,6 +33,7 @@ export type MediaState = {
     name: string;
     live: boolean;
     speaking: boolean;
+    role?: CallRole;
     volume: (value: number) => void;
   }[];
   connection: "waiting" | "connecting" | "connected" | "reconnecting";
@@ -61,7 +70,9 @@ export async function directCall(
   signal: AbortSignal,
   update: (state: MediaState) => void,
   nickname = "Participante",
+  role: CallRole = "participant",
 ): Promise<CallSession> {
+  const audience = role === "audience";
   signal.throwIfAborted();
   const socket = new WebSocket(gateway, ["aura67", token]);
   const ui = document.createElement("div");
@@ -220,6 +231,7 @@ export async function directCall(
     {
       data: RTCDataChannel;
       name: string;
+      role: CallRole;
       live: boolean;
       videoOn: boolean;
       speaking: boolean;
@@ -243,6 +255,7 @@ export async function directCall(
       if (data.readyState === "open")
         data.send(JSON.stringify({
           name: nickname,
+          role,
           live: !!tracks.screen,
           video: !!tracks.video,
           speaking,
@@ -309,6 +322,9 @@ export async function directCall(
       video: !!tracks.video,
       screen: !!tracks.screen,
       peers: peers.size,
+      audience: [...peers.values()].filter((peer) => peer.role === "audience")
+        .length,
+      role,
       videoPeers: [...peers.values()].filter(
         (peer) => peer.videoOn || peer.live,
       ).length,
@@ -318,6 +334,7 @@ export async function directCall(
         id,
         name: p.name,
         live: p.live,
+        role: p.role,
         speaking: p.speaking,
         volume: (v: number) => {
           p.view.volume = v;
@@ -364,7 +381,11 @@ export async function directCall(
     localTile.setLive(!!tracks.screen);
     localTile.setPlaceholder(
       !image,
-      tracks.screen ? "Tela compartilhada" : "Câmera desligada",
+      audience
+        ? "Você está assistindo"
+        : tracks.screen
+          ? "Tela compartilhada"
+          : "Câmera desligada",
     );
     if (image && typeof preview.play === "function") void preview.play().catch(() => {});
     report();
@@ -380,6 +401,8 @@ export async function directCall(
     enable: boolean,
     mode: ShareMode = "screen",
   ) {
+    if (audience && enable)
+      throw Error("Na audiência você só assiste: câmera, microfone e tela ficam desligados.");
     if (enable) {
       if (closed) throw Error("Chamada encerrada");
       if (tracks[device]) return;
@@ -454,13 +477,27 @@ export async function directCall(
   }
   async function constrainSenders(settings: StreamSettings) {
     const dimensions = qualityDimensions[settings.quality];
+    // Live no mesh: cada espectador é uma cópia no upload do anfitrião.
+    // A qualidade cai em degraus com a audiência para a sala não travar
+    // nem ficar travada em poucos espectadores (ver domain/live.ts).
+    const viewers = [...peers.values()].filter(
+      (peer) => peer.role === "audience",
+    ).length;
+    const adaptive = tracks.screen ? audienceQuality(viewers) : null;
     await Promise.allSettled(
       [...peers.values()].map(async ({ video }) => {
         const parameters = video.getParameters();
         const encoding = parameters.encodings?.[0];
         if (!encoding) return;
-        encoding.maxBitrate = dimensions.bitrate;
-        encoding.maxFramerate = settings.fps;
+        encoding.maxBitrate = adaptive
+          ? Math.min(dimensions.bitrate, adaptive.maxBitrate)
+          : dimensions.bitrate;
+        encoding.maxFramerate = adaptive
+          ? Math.min(settings.fps, adaptive.maxFramerate)
+          : settings.fps;
+        encoding.scaleResolutionDownBy = adaptive
+          ? adaptive.scaleResolutionDownBy
+          : 1;
         await video.setParameters(parameters);
       }),
     );
@@ -487,7 +524,7 @@ export async function directCall(
       throw error;
     }
   }
-  async function connect(id: string, offer?: RTCSessionDescriptionInit) {
+  async function connect(id: string, offer?: RTCSessionDescriptionInit, peerRole: CallRole = "participant") {
     if (closed || peers.has(id)) return;
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
@@ -541,7 +578,8 @@ export async function directCall(
       const transceiver =
         pc.getTransceivers().find((t) => t.receiver.track.kind === kind) ??
         pc.addTransceiver(kind);
-      transceiver.direction = "sendrecv";
+      // Audiência é somente-recepção de verdade: nem transceiver de envio.
+      transceiver.direction = audience ? "recvonly" : "sendrecv";
       return transceiver.sender;
     }
     const audio = sender("audio");
@@ -554,12 +592,21 @@ export async function directCall(
       try {
         const state = JSON.parse(e.data);
         if (typeof state.name === "string") p.name = state.name.slice(0, 32);
+        if (["host", "audience", "participant"].includes(state.role)) {
+          const changed = p.role !== state.role;
+          p.role = state.role;
+          if (changed && tracks.screen) void constrainSenders(streamSettings);
+        }
         if (p.live !== (state.live === true)) {
           p.live = state.live === true;
           delete view.dataset.angle;
           view.style.transform = "";
         }
         p.videoOn = state.video === true;
+        if (audience && p.live && pinnedTile !== p.tile) {
+          pinnedTile = p.tile;
+          for (const item of tiles) item.setPinned(item === p.tile);
+        }
         p.tile.setName(p.name);
         p.tile.setLive(p.live);
         p.tile.setPlaceholder(
@@ -578,13 +625,16 @@ export async function directCall(
       video,
       data,
       name: "Participante",
+      role: peerRole,
       live: false,
       videoOn: false,
       speaking: false,
     });
     report();
-    await audio.replaceTrack(sound());
-    await video.replaceTrack(tracks.screen ?? tracks.video ?? null);
+    if (!audience) {
+      await audio.replaceTrack(sound());
+      await video.replaceTrack(tracks.screen ?? tracks.video ?? null);
+    }
     if (tracks.screen) await constrainSenders(streamSettings);
     await pc.setLocalDescription(
       offer ? await pc.createAnswer() : await pc.createOffer(),
@@ -598,9 +648,10 @@ export async function directCall(
       reject(Error("Tempo de conexão esgotado"));
       close();
     }, 15000);
+    let welcomed = false;
     socket.onclose = () => {
       clearTimeout(timeout);
-      reject(Error("Sala indisponível"));
+      reject(Error(welcomed ? "Sala indisponível" : LIVE_ROOM_FULL_MESSAGE));
       close();
       if (!signal.aborted)
         update({
@@ -613,12 +664,24 @@ export async function directCall(
       queue = queue
         .then(async () => {
           if (closed) return;
-          const { type, from, value, peers: ids } = JSON.parse(e.data);
+          const { type, from, value, peers: ids, peerRoles, role: joinedRole } =
+            JSON.parse(e.data);
           if (type === "welcome") {
+            welcomed = true;
             clearTimeout(timeout);
             resolve();
             report();
-            for (const id of ids) await connect(id);
+            for (const id of ids)
+              await connect(id, undefined, peerRoles?.[id] ?? "participant");
+          } else if (type === "joined") {
+            // Papel de quem chegou antes da mídia abrir: contagem de
+            // audiência e qualidade adaptativa já reagem.
+            const known = peers.get(from);
+            if (known && ["host", "audience", "participant"].includes(joinedRole)) {
+              known.role = joinedRole;
+              if (tracks.screen) void constrainSenders(streamSettings);
+              report();
+            }
           } else if (type === "offer") await connect(from, value);
           else if (type === "answer")
             await peers.get(from)?.pc.setRemoteDescription(value);
@@ -632,6 +695,7 @@ export async function directCall(
   return {
     ui,
     direct: true,
+    role,
     toggle,
     setStreamSettings,
     startScreenShare: (mode) => toggle("screen", true, mode),

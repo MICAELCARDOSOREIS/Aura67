@@ -147,7 +147,7 @@ export function Call({
                 {full ? <Minimize size={20} /> : <Maximize size={20} />}
               </Button>
             )}
-            {vm.ready && vm.consent.phase === "idle" && (
+            {vm.ready && !vm.audience && vm.consent.phase === "idle" && (
               <>
                 <Button
                   disabled={vm.busy}
@@ -188,7 +188,27 @@ export function Call({
             </Button>
           </div>
         </div>
-        <AudienceBroadcast room={room} user={user} title={title} />
+        <AudienceBroadcast
+          room={room}
+          user={user}
+          title={title}
+          nickname={nickname}
+          active={vm.active}
+          sharing={vm.consent.phase === "sharing"}
+          audience={vm.audience}
+          viewers={vm.viewers}
+          direct={vm.direct}
+          onGoLive={() => {
+            vm.goLive("game");
+            onActiveChange(true);
+          }}
+          onWatch={() => {
+            vm.watchLive();
+            onActiveChange(true);
+          }}
+          onStopLive={() => void vm.stopScreenShare()}
+          onLeaveAudience={leave}
+        />
         {!vm.active && (
           <div className="flex w-full flex-col items-stretch gap-3 py-2.5">
             <fieldset className="m-0 grid w-full grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-3">
@@ -239,7 +259,7 @@ export function Call({
             <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-raised px-3 py-2.5 text-xs leading-5 text-muted">
               <Info className="mt-0.5 flex-none text-[#b8beff]" size={16} aria-hidden="true" />
               <p className="m-0">
-                Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. O modo direto aceita até quatro pessoas e pode revelar seu endereço IP. Para mais espectadores, use a transmissão para o canal sem ocupar vagas da chamada.
+                Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. No modo direto, até quatro pessoas publicam mídia e a audiência da live assiste somente-recepção, sem ocupar essas vagas; a conexão pode revelar seu endereço IP.
               </p>
             </div>
             <Button autoFocus className="join-call min-h-11 w-full justify-center rounded-xl text-[15px] font-semibold" onClick={() => {
@@ -250,7 +270,7 @@ export function Call({
             </Button>
           </div>
         )}
-        {vm.direct && (
+        {vm.direct && !vm.audience && (
           <div className={`call-controls flex flex-wrap items-center gap-3 ${vm.active ? "justify-center py-1" : "py-4"}`}>
             <Button
               disabled={vm.busy}
@@ -272,7 +292,7 @@ export function Call({
             </Button>
             <span>
               {vm.media.peers
-                ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala`
+                ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala${vm.viewers ? ` · ${vm.viewers} assistindo` : ""}`
                 : "Aguardando participantes"}
               {vm.media.peers > 0 &&
                 ` · ${
@@ -285,7 +305,7 @@ export function Call({
             </span>
           </div>
         )}
-        {vm.canSetStreamSettings && vm.consent.phase === "sharing" && (
+        {vm.canSetStreamSettings && !vm.audience && vm.consent.phase === "sharing" && (
           <details className="quality-menu">
             <summary>
               {vm.media.quality} · {vm.media.fps} FPS

@@ -1,25 +1,22 @@
 import { client } from "./container";
 
+// Presença da live do canal, sem Cloudflare Stream (decisão de custo do
+// usuário): a mídia viaja pela própria chamada (RealtimeKit quando
+// configurado, senão WebRTC direto) e esta tabela só anuncia quem está ao
+// vivo, desde quando, com heartbeat. Nenhuma chamada à Edge Function
+// stream-live nem aos secrets CF_ACCOUNT_ID/CLOUDFLARE_API_TOKEN aqui.
 export type LiveBroadcast = {
   room: string;
   host: string;
-  input_uid: string;
-  playback_url: string;
+  host_name: string | null;
+  started_at: string;
   heartbeat_at: string;
 };
 
-export type LiveBroadcastCredentials = {
-  uid: string;
-  publishUrl: string;
-};
-
-export type WebRtcSession = {
-  peer: RTCPeerConnection;
-  sessionUrl?: string;
-};
-
-export const streamLiveAvailable = Boolean(client);
+export const liveAvailable = Boolean(client);
 export const LIVE_BROADCAST_STALE_MS = 45_000;
+
+export class LivePresenceError extends Error {}
 
 export async function currentLiveUserId(): Promise<string | null> {
   if (!client) return null;
@@ -27,33 +24,10 @@ export async function currentLiveUserId(): Promise<string | null> {
   return error ? null : (data.user?.id ?? null);
 }
 
-export async function createLiveBroadcast(
-  room: string,
-): Promise<LiveBroadcastCredentials> {
-  if (!client) throw new Error("Transmissão requer uma sessão conectada.");
-  const { data, error } = await client.functions.invoke("stream-live", {
-    body: { action: "start", room },
-  });
-  if (error || !data?.uid || !data?.publishUrl) {
-    throw new Error("Não foi possível preparar a transmissão.");
-  }
-  return { uid: data.uid as string, publishUrl: data.publishUrl as string };
-}
-
-export async function stopLiveBroadcast(room: string): Promise<void> {
-  if (!client) return;
-  const { error } = await client.functions.invoke("stream-live", {
-    body: { action: "stop", room },
-  });
-  if (error) throw new Error("Não foi possível encerrar a transmissão.");
-}
-
-export async function heartbeatLiveBroadcast(room: string): Promise<void> {
-  if (!client) throw new Error("Transmissão requer uma sessão conectada.");
-  const { error } = await client.functions.invoke("stream-live", {
-    body: { action: "heartbeat", room },
-  });
-  if (error) throw new Error("Conexão com a transmissão perdida.");
+function isFresh(row: LiveBroadcast | null): row is LiveBroadcast {
+  if (!row) return false;
+  const age = Date.now() - Date.parse(row.heartbeat_at);
+  return Number.isFinite(age) && age < LIVE_BROADCAST_STALE_MS;
 }
 
 export async function findLiveBroadcast(
@@ -62,11 +36,74 @@ export async function findLiveBroadcast(
   if (!client) return null;
   const { data, error } = await client
     .from("live_broadcasts")
-    .select("room,host,input_uid,playback_url,heartbeat_at")
+    .select("room,host,host_name,started_at,heartbeat_at")
     .eq("room", room)
     .maybeSingle();
-  if (error) throw error;
-  return data as LiveBroadcast | null;
+  if (error) throw new LivePresenceError("Não foi possível verificar a live.");
+  const row = data as LiveBroadcast | null;
+  return isFresh(row) ? row : null;
+}
+
+/**
+ * Anuncia a live na tabela de presença. Se outra pessoa já está ao vivo e o
+ * heartbeat dela está fresco, recusa com mensagem amigável. Registro velho
+ * (anfitrião caiu sem encerrar) é substituído.
+ */
+export async function startLivePresence(
+  room: string,
+  hostName: string,
+): Promise<LiveBroadcast> {
+  if (!client) throw new LivePresenceError("Live requer uma sessão conectada.");
+  const me = await currentLiveUserId();
+  if (!me) throw new LivePresenceError("Live requer uma sessão conectada.");
+  const existing = await findLiveBroadcast(room).catch(() => null);
+  if (existing && existing.host !== me)
+    throw new LivePresenceError(
+      `${existing.host_name ?? "Outra pessoa"} já está ao vivo neste canal.`,
+    );
+  if (existing?.host === me) {
+    await heartbeatLivePresence(room);
+    return existing;
+  }
+  // Limpa registro expirado de outra pessoa (a RLS permite após 45s).
+  await client.from("live_broadcasts").delete().eq("room", room);
+  const now = new Date().toISOString();
+  const { data, error } = await client
+    .from("live_broadcasts")
+    .insert({ room, host: me, host_name: hostName.slice(0, 60), started_at: now, heartbeat_at: now })
+    .select("room,host,host_name,started_at,heartbeat_at")
+    .single();
+  if (error)
+    throw new LivePresenceError(
+      "Não foi possível anunciar a live. Confira a conexão e tente de novo.",
+    );
+  return data as LiveBroadcast;
+}
+
+export async function heartbeatLivePresence(room: string): Promise<void> {
+  if (!client) throw new LivePresenceError("Live requer uma sessão conectada.");
+  const me = await currentLiveUserId();
+  const { data, error } = await client
+    .from("live_broadcasts")
+    .update({ heartbeat_at: new Date().toISOString() })
+    .eq("room", room)
+    .eq("host", me ?? "")
+    .select("room");
+  if (error || !data?.length)
+    throw new LivePresenceError("Conexão com o anúncio da live perdida.");
+}
+
+export async function stopLivePresence(room: string): Promise<void> {
+  if (!client) return;
+  const me = await currentLiveUserId();
+  if (!me) return;
+  const { error } = await client
+    .from("live_broadcasts")
+    .delete()
+    .eq("room", room)
+    .eq("host", me);
+  if (error)
+    throw new LivePresenceError("Não foi possível encerrar o anúncio da live.");
 }
 
 export function watchLiveBroadcast(room: string, refresh: () => void) {
@@ -90,72 +127,4 @@ export function watchLiveBroadcast(room: string, refresh: () => void) {
   return () => {
     void api.removeChannel(channel);
   };
-}
-
-async function negotiate(
-  peer: RTCPeerConnection,
-  endpoint: string,
-): Promise<WebRtcSession> {
-  const offer = await peer.createOffer();
-  await peer.setLocalDescription(offer);
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/sdp" },
-    body: offer.sdp,
-  });
-  if (!response.ok) throw new Error("Não foi possível conectar à transmissão.");
-  const answer = await response.text();
-  await peer.setRemoteDescription({ type: "answer", sdp: answer });
-  const location = response.headers.get("Location");
-  return {
-    peer,
-    sessionUrl: location ? new URL(location, endpoint).toString() : undefined,
-  };
-}
-
-export async function publishLiveBroadcast(
-  endpoint: string,
-  media: MediaStream,
-): Promise<WebRtcSession> {
-  const peer = new RTCPeerConnection();
-  for (const track of media.getTracks()) {
-    peer.addTransceiver(track, { direction: "sendonly" });
-  }
-  try {
-    return await negotiate(peer, endpoint);
-  } catch (error) {
-    peer.close();
-    throw error;
-  }
-}
-
-export async function watchLiveBroadcastVideo(
-  endpoint: string,
-  video: HTMLVideoElement,
-): Promise<WebRtcSession> {
-  const peer = new RTCPeerConnection();
-  const media = new MediaStream();
-  peer.addTransceiver("video", { direction: "recvonly" });
-  peer.addTransceiver("audio", { direction: "recvonly" });
-  peer.ontrack = ({ track }) => media.addTrack(track);
-  video.srcObject = media;
-  try {
-    const session = await negotiate(peer, endpoint);
-    await video.play().catch(() => {});
-    return session;
-  } catch (error) {
-    peer.close();
-    video.srcObject = null;
-    throw error;
-  }
-}
-
-export async function closeWebRtcSession(
-  session: WebRtcSession | null | undefined,
-): Promise<void> {
-  if (!session) return;
-  if (session.sessionUrl) {
-    await fetch(session.sessionUrl, { method: "DELETE" }).catch(() => {});
-  }
-  session.peer.close();
 }
