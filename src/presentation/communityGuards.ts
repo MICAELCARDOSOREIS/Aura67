@@ -38,9 +38,7 @@ export function requestFriendNotice(
     return "ID inválido. Copie o ID completo na aba Amigos.";
   }
   if (id === user) return "Esse é o seu ID. Use o ID de outra pessoa.";
-  const contact = contacts?.find(
-    (c) => c.sender === id || c.recipient === id,
-  );
+  const contact = contacts?.find((c) => c.sender === id || c.recipient === id);
   if (!contact) return null;
   return contact.room
     ? "Vocês já são amigos."

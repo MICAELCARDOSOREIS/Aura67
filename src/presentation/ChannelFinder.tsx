@@ -51,7 +51,7 @@ export function ChannelFinder({
   return (
     <>
       <button
-        className="find-channel"
+        className="find-channel mx-2.5 mt-3 flex min-h-9 items-center gap-2 rounded-lg border border-white/10 bg-canvas px-2.5 text-sm text-muted max-[800px]:hidden"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+k Meta+k"
         onClick={open}
@@ -61,12 +61,13 @@ export function ChannelFinder({
         <kbd>Ctrl K</kbd>
       </button>
       <dialog
-        className="finder"
+        className="finder fixed inset-0 m-auto w-[min(460px,94vw)] rounded-[15px] border border-line bg-surface-raised text-ink shadow-[0_20px_70px_#000000b3]"
         ref={dialog}
         aria-label={label}
         onClose={() => setTerm("")}
       >
         <form
+          className="flex items-center gap-2 border-b border-line px-3.5 py-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (results[0]) go(results[0].id);
@@ -74,6 +75,7 @@ export function ChannelFinder({
         >
           <Search size={20} />
           <input
+            className="min-w-0 flex-1 bg-transparent px-1.5 py-1.5 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-[#77caff]"
             ref={input}
             aria-label={label}
             placeholder={label}
@@ -89,7 +91,7 @@ export function ChannelFinder({
             <X size={20} />
           </Button>
         </form>
-        <div>
+        <div className="max-h-[50dvh] overflow-auto overscroll-contain p-2.5">
           {results.map((c) => (
             <Button key={c.id} variant="ghost" onClick={() => go(c.id)}>
               <Icon size={19} />

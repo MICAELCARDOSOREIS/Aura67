@@ -7,7 +7,6 @@ import {
   type RefObject,
   type ReactNode,
 } from "react";
-import { motion } from "motion/react";
 import {
   Volume2,
   ChevronDown,
@@ -27,8 +26,21 @@ import { Button } from "./button";
 import { callsEnabled } from "./features";
 import { MusicQueue } from "./Music";
 import { useCommunity } from "./useCommunity";
+import { SkeletonChannel } from "./loading/SkeletonChannel";
 import { ServersPanel } from "./community/ServersPanel";
 import { FriendsPanel } from "./community/FriendsPanel";
+export type ActiveChannelView = {
+  room: string;
+  title: string;
+  nickname: string;
+  canModerate: boolean;
+  members: { id: string; name: string }[];
+  direct: boolean;
+  musicOpen: boolean;
+  toggleMusic: () => void;
+  composerRef: RefObject<HTMLTextAreaElement | null>;
+};
+
 export function Community({
   user,
   account,
@@ -38,21 +50,14 @@ export function Community({
   user: string;
   logout: () => void;
   account: RefObject<HTMLDialogElement | null>;
-  children: (
-    id: string,
-    title: string,
-    nickname: string,
-    canModerate: boolean,
-    members: { id: string; name: string }[],
-    direct: boolean,
-    musicOpen: boolean,
-    toggleMusic: () => void,
-  ) => ReactNode;
+  children: (view: ActiveChannelView) => ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const vm = useCommunity(user);
   const [voice, setVoice] = useState<{ id: string; title: string }>();
+  const [callActive, setCallActive] = useState(false);
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [copyNotice, setCopyNotice] = useState("");
@@ -79,13 +84,24 @@ export function Community({
     window.addEventListener("hashchange", readLink);
     return () => window.removeEventListener("hashchange", readLink);
   }, [online, data]);
+  useEffect(() => {
+    if (voice && !data?.channels.some((channel) => channel.id === voice.id)) {
+      setVoice(undefined);
+      setCallActive(false);
+    }
+  }, [voice?.id, data?.channels]);
   if (!data)
     return vm.query.isError ? (
       <Button onClick={() => vm.query.refetch()}>
         Erro ao carregar. Tentar novamente
       </Button>
     ) : (
-      <p>Carregando canais…</p>
+      <div aria-busy="true">
+        <p className="sr-only" role="status">
+          Carregando canais…
+        </p>
+        <SkeletonChannel count={6} />
+      </div>
     );
   const nickname =
     data.profiles.find((p) => p.user_id === user)?.nickname ?? "Você";
@@ -109,24 +125,31 @@ export function Community({
         profiles: data.profiles,
         calling: !!voice,
         start: () => {
-          if (vm.active)
+          if (vm.active) {
             setVoice({ id: vm.active.id, title: vm.title(vm.active.id) });
+            setMusicOpen(false);
+          }
         },
       }}
     >
-      <div className="community-shell">
-        <nav className="server-rail" aria-label="Servidores">
-          <a
-            className="rail-home"
-            href="/"
+      <div className="community-shell flex min-w-0 min-h-0 flex-1 overflow-hidden bg-surface-raised max-[800px]:grid">
+        <nav className="server-rail flex w-[72px] flex-none flex-col items-center gap-[9px] overflow-auto bg-canvas py-3 max-[800px]:w-auto max-[800px]:overflow-visible max-[800px]:bg-surface max-[800px]:py-[7px]" aria-label="Servidores">
+          <button
+            className="rail-home relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:h-[38px] max-[800px]:w-[38px]"
+            type="button"
             aria-label="aura67 — início"
             title="aura67"
+            onClick={() => {
+              setCollapsed(false);
+              vm.pick("home");
+            }}
           >
-            <img src="/marca.svg" alt="" width="48" height="48" />
-          </a>
+            <img className="rounded-[inherit]" src="/marca.svg" alt="" width="48" height="48" />
+          </button>
           {online && (
             <button
               type="button"
+              className="relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 aria-pressed:rounded-[15px] aria-pressed:bg-accent aria-pressed:text-white hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:hidden"
               aria-label="Mensagens diretas"
               title="Mensagens diretas"
               aria-pressed={!vm.space}
@@ -135,11 +158,11 @@ export function Community({
               <MessagesSquare />
             </button>
           )}
-          <hr />
+          <hr className="w-8 border border-[#393a40]" />
           {data.spaces.map((s) => (
             <button
               type="button"
-              className={s.id === "home" ? "home-space" : undefined}
+              className={`relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 aria-pressed:rounded-[15px] aria-pressed:bg-accent aria-pressed:text-white hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:hidden ${s.id === "home" ? "home-space" : ""}`}
               key={s.id}
               aria-pressed={vm.space?.id === s.id}
               aria-label={"Servidor " + s.name}
@@ -153,7 +176,8 @@ export function Community({
             </button>
           ))}
           <button
-            className="add-space"
+            className="add-space relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold text-[#36d58d] transition-[background-color,border-radius] duration-150 hover:rounded-[15px] hover:bg-[#177b50] hover:text-white max-[800px]:hidden"
+            type="button"
             title="Adicionar servidor"
             aria-label="Adicionar servidor"
             aria-haspopup="dialog"
@@ -162,10 +186,11 @@ export function Community({
             <Plus />
           </button>
         </nav>
-        <aside className="toolbar" aria-label="Navegação da comunidade">
-          <div className="server-picker">
+        <aside className="toolbar flex w-[clamp(220px,19vw,264px)] flex-none flex-col bg-surface max-[800px]:contents" aria-label="Navegação da comunidade">
+          <div className="server-picker aspect-video bg-cover bg-center max-[800px]:aspect-auto">
             <Button
               variant="ghost"
+              className="h-[50px] w-full justify-between text-base text-white [text-shadow:0_1px_3px_#111] hover:bg-[#11122455]"
               title="Gerenciar comunidade"
               aria-label="Gerenciar comunidade"
               aria-haspopup="dialog"
@@ -196,8 +221,9 @@ export function Community({
             direct={!vm.space}
             select={vm.select}
           />
-          <div className="community-heading">
-            <button
+          <div className="community-heading flex items-center justify-between px-1.5 pb-0 pt-3 max-[800px]:hidden">
+              <button
+                className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
               aria-expanded={!collapsed}
               aria-controls="channels"
               onClick={() => setCollapsed(!collapsed)}
@@ -207,6 +233,7 @@ export function Community({
             </button>
             {vm.canCreateChannel && (
               <button
+                className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
                 title="Adicionar canal"
                 aria-label="Adicionar canal"
                 onClick={() => {
@@ -224,13 +251,15 @@ export function Community({
           </div>
           <nav
             id="channels"
-            className="channel-nav"
+            className={`channel-nav min-h-0 flex-1 flex-col gap-0.5 overflow-auto px-2 py-1 ${collapsed ? "hidden" : "flex"}`}
             aria-label="Canais"
             data-collapsed={collapsed}
+            hidden={collapsed}
           >
             {vm.channels.map((c) => (
               <Button
                 variant="ghost"
+                className="min-h-9 justify-start border-0 px-[9px] py-1 text-base font-medium text-quiet aria-pressed:bg-surface-hover aria-pressed:text-white"
                 key={c.id}
                 aria-pressed={vm.active?.id === c.id}
                 title={vm.title(c.id)}
@@ -246,12 +275,16 @@ export function Community({
                 {vm.channels.map((c) => (
                   <Button
                     variant="ghost"
+                    className="min-h-9 justify-start border-0 px-[9px] py-1 text-base font-medium text-quiet aria-pressed:bg-surface-hover aria-pressed:text-white"
                     key={"voice" + c.id}
                     aria-label={"Voz · " + vm.title(c.id)}
                     disabled={!!voice}
                     aria-pressed={voice?.id === c.id}
                     onClick={() =>
-                      setVoice({ id: c.id, title: vm.title(c.id) })
+                      {
+                        vm.select(c.id);
+                        setVoice({ id: c.id, title: vm.title(c.id) });
+                      }
                     }
                   >
                     <Volume2 size={19} /> {vm.title(c.id)}
@@ -261,7 +294,7 @@ export function Community({
             )}
           </nav>
           <div className="voice-list" ref={setSidebar} />
-          <div className="user-dock">
+          <div className="user-dock m-2 flex items-center gap-[9px] rounded-xl border border-line bg-[#24252c] p-[7px_8px]">
             <Profile
               user={user}
               name={nickname}
@@ -282,6 +315,8 @@ export function Community({
         <SettingsDialog
           dialog={modal}
           title="Gerenciar comunidade"
+          description="Entre em um servidor, crie o seu ou organize o servidor atual."
+          layout="wide"
           notice={vm.notice}
           onReset={() => {
             vm.clearNotice();
@@ -348,42 +383,48 @@ export function Community({
             data.profiles.find((p) => p.user_id === user)?.nickname ?? ""
           }
         />
-        <motion.div
-          className="community-content"
-
-          initial={false}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.16 }}
-        >
-          {voice && (
-            <Call
-              nickname={nickname}
-              sidebar={sidebar}
-              title={voice.title}
-              room={voice.id}
-              onLeave={() => {
-                setVoice(undefined);
-                requestAnimationFrame(() =>
-                  document
-                    .querySelector<HTMLTextAreaElement>(".composer textarea")
-                    ?.focus(),
-                );
-              }}
-            />
-          )}
+        <div className="community-content flex min-w-0 min-h-0 flex-1 flex-col">
+          {(() => {
+            const callOnStage = !!voice && vm.active?.id === voice.id;
+            return voice ? (
+              <Call
+                nickname={nickname}
+                sidebar={sidebar}
+                title={voice.title}
+                room={voice.id}
+                minimized={callActive && !callOnStage}
+                onRestore={() => vm.select(voice.id)}
+                onActiveChange={(active) => {
+                  setCallActive(active);
+                  if (active) setMusicOpen(false);
+                }}
+                onLeave={() => {
+                  setVoice(undefined);
+                  setCallActive(false);
+                  requestAnimationFrame(() => composerRef.current?.focus());
+                }}
+              />
+            ) : null;
+          })()}
           {vm.active ? (
-            children(
-              vm.active.id,
-              vm.title(vm.active.id),
-              nickname,
-              vm.canModerate,
-              members,
-              !vm.space,
-              musicOpen,
-              () => setMusicOpen((open) => !open),
-            )
+            <div
+              className={`min-w-0 min-h-0 flex-1 flex-col ${callActive && voice?.id === vm.active.id ? "hidden" : "flex"}`}
+              hidden={callActive && voice?.id === vm.active.id}
+            >
+              {children({
+                room: vm.active.id,
+                title: vm.title(vm.active.id),
+                nickname,
+                canModerate: vm.canModerate,
+                members,
+                direct: !vm.space,
+                musicOpen,
+                toggleMusic: () => setMusicOpen((open) => !open),
+                composerRef,
+              })}
+            </div>
           ) : (
-            <div className="welcome">
+            <div className="welcome mx-auto my-auto max-w-2xl p-6 text-center">
               <Landscape />
               <h1>Seu espaço começa aqui</h1>
               <p>Crie um servidor ou aceite um convite de amizade.</p>
@@ -392,9 +433,14 @@ export function Community({
               </Button>
             </div>
           )}
-        </motion.div>
+        </div>
         {vm.active && (
-          <MusicQueue room={vm.active.id} user={user} open={musicOpen} />
+          <MusicQueue
+            room={vm.active.id}
+            user={user}
+            open={musicOpen}
+            onClose={() => setMusicOpen(false)}
+          />
         )}
       </div>
     </Social.Provider>

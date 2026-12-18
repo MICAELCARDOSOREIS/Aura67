@@ -1,5 +1,5 @@
 # Compartilhamento de tela com consentimento
-Conforme `work/active/aura1000.md`, `docs/adr/0002-chat.md` e `docs/operacao.md`:
+Conforme `obsidian-mind/work/active/aura1000.md`, `docs/adr/0002-chat.md`, `docs/operacao.md` e `obsidian-mind/reference/Padrão de Frontend — UX e Animação.md`:
 - Câmera, microfone e compartilhamento de tela começam sempre desligados ao entrar em uma chamada.
 - O compartilhamento de tela exige transição explícita de consentimento (`idle` → `awaiting_consent` → `sharing`) na sessão atual, informando claramente que a janela/tela escolhida ficará visível para todos os participantes do canal.
 - O usuário pode revogar o compartilhamento a qualquer momento com um clique ("Parar compartilhamento"); fechar ou sair da chamada revoga automaticamente o consentimento e encerra a captura.
@@ -18,4 +18,5 @@ Seguir work/active/aura1000.md e ADR 0002. Selecionar tela, jogo ou vídeo antes
 - Transmissões destinadas a público amplo devem usar um fluxo de broadcast independente da sala interativa, com vídeo para assistir e sem exigir que cada espectador entre como participante de videoconferência. O segredo de ingestão não pode ser enviado ao público nem armazenado no cliente.
 - A transmissão ampla exige consentimento explícito, indicação clara de ao vivo/encerrado e ação para encerrar; a saída da chamada ou revogação do consentimento encerra a publicação quando o cliente for o publicador.
 
-- A chamada substitui o histórico dentro do canal, preserva a navegação e o rascunho e oferece tela cheia opcional. Sair restaura o chat. Trocar de canal encerra a chamada. No modo direto, selecionar um vídeo alterna entre destaque com miniaturas e grade. Câmera e voz são opcionais. O RealtimeKit mantém seus controles de mídia.
+- A chamada ocupa a área principal enquanto a pessoa está no canal de voz. Ao abrir um canal de texto, o histórico volta à área principal e a chamada continua em um miniplayer fixo com canal, microfone e saída. A navegação pelo logo não recarrega a página nem encerra uma chamada; qualquer ação de saída da chamada pede confirmação quando houver captura ou mídia ativa. Voltar ao canal de voz restaura o palco. No modo direto, selecionar um vídeo alterna entre destaque com miniaturas e grade. Câmera e voz são opcionais. O RealtimeKit mantém seus controles de mídia.
+- Sem vídeo recebido, a prévia mostra avatar, nome e estado da câmera ou da permissão. Uma única pessoa não ocupa um palco de vídeo vazio em tela cheia.

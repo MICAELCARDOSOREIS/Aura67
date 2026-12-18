@@ -64,12 +64,12 @@ export async function directCall(
   const socket = new WebSocket(gateway, ["aura67", token]);
   const ui = document.createElement("div");
   ui.className = "direct-grid";
-  const tile = (local: boolean) => {
+  const tile = (local: boolean, name: string) => {
     const video = document.createElement("video");
     video.autoplay = true;
     video.playsInline = true;
     video.muted = local;
-    video.setAttribute("aria-label", local ? "Sua prévia" : "Participante");
+    video.setAttribute("aria-label", local ? "Sua prévia" : name);
     video.tabIndex = 0;
     video.title = "Destacar vídeo ou voltar à grade";
     video.setAttribute("role", "button");
@@ -92,7 +92,14 @@ export async function directCall(
     };
     const frame = document.createElement("div");
     frame.className = "video-frame";
-    frame.append(video);
+    const placeholder = document.createElement("div");
+    placeholder.className = "video-placeholder";
+    placeholder.setAttribute("aria-live", "polite");
+    placeholder.textContent = `${name} · Câmera desligada`;
+    video.addEventListener("loadeddata", () => {
+      placeholder.hidden = video.videoWidth > 0;
+    });
+    frame.append(placeholder, video);
     if (!local) {
       const rotate = document.createElement("button");
       rotate.type = "button";
@@ -110,14 +117,15 @@ export async function directCall(
     ui.append(frame);
     return video;
   };
-  const preview = tile(true);
+  const preview = tile(true, nickname);
   preview.hidden = true;
   const peers = new Map<
     string,
     {
       data: RTCDataChannel;
       name: string;
-      live: boolean;
+    live: boolean;
+    video: boolean;
       speaking: boolean;
       pc: RTCPeerConnection;
       view: HTMLVideoElement;
@@ -136,9 +144,12 @@ export async function directCall(
   function broadcast() {
     for (const { data } of peers.values())
       if (data.readyState === "open")
-        data.send(
-          JSON.stringify({ name: nickname, live: !!tracks.screen, speaking }),
-        );
+        data.send(JSON.stringify({
+          name: nickname,
+          live: !!tracks.screen,
+          video: !!tracks.video,
+          speaking,
+        }));
   }
   const samples = new Uint8Array(512);
   const timer = setInterval(() => {
@@ -239,11 +250,17 @@ export async function directCall(
     const image = tracks.screen ?? tracks.video;
     preview.srcObject = image ? new MediaStream([image]) : null;
     preview.hidden = !image;
+    const localPlaceholder = preview.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+    if (localPlaceholder) {
+      localPlaceholder.hidden = !!image;
+      localPlaceholder.textContent = `${nickname} · ${tracks.screen ? "Tela compartilhada" : "Câmera desligada"}`;
+    }
+    if (image && typeof preview.play === "function") void preview.play().catch(() => {});
     report();
-    await Promise.all(
+    await Promise.allSettled(
       [...peers.values()].flatMap((p) => [
-        p.audio.replaceTrack(sound()),
-        p.video.replaceTrack(image ?? null),
+        p.audio.replaceTrack(sound()).catch(() => {}),
+        p.video.replaceTrack(image ?? null).catch(() => {}),
       ]),
     );
   }
@@ -364,14 +381,26 @@ export async function directCall(
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
     });
-    const view = tile(false);
+    const view = tile(false, "Participante");
     const remote = new MediaStream();
     view.srcObject = remote;
     pc.ontrack = (e) => {
       remote.addTrack(e.track);
-      void view.play().catch(() => {
-        view.controls = true;
-      });
+      if (e.track.kind === "video") {
+        e.track.addEventListener("unmute", () => {
+          if (view.videoWidth > 0) {
+            const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+            if (placeholder) placeholder.hidden = true;
+          }
+        });
+        e.track.addEventListener("mute", () => {
+          const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+          if (placeholder) placeholder.hidden = false;
+        });
+        void view.play().catch(() => {
+          view.controls = true;
+        });
+      }
     };
     pc.onconnectionstatechange = () => {
       report();
@@ -416,6 +445,13 @@ export async function directCall(
           delete view.dataset.angle;
           view.style.transform = "";
         }
+        p.video = state.video === true;
+        view.setAttribute("aria-label", p.name);
+        const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+        if (placeholder) {
+          placeholder.textContent = `${p.name} · ${p.live ? "Tela compartilhada" : "Câmera desligada"}`;
+          placeholder.hidden = p.video || p.live;
+        }
         p.speaking = state.speaking === true;
         report();
       } catch {}
@@ -428,6 +464,7 @@ export async function directCall(
       data,
       name: "Participante",
       live: false,
+      video: false,
       speaking: false,
     });
     report();
@@ -479,6 +516,7 @@ export async function directCall(
   });
   return {
     ui,
+    direct: true,
     toggle,
     setStreamSettings,
     startScreenShare: (mode) => toggle("screen", true, mode),

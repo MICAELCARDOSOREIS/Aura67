@@ -46,8 +46,8 @@ export function YouTubeEmbed({
   const title = trackTitle(track, id);
   const duration = track ? formatDuration(track.duration) : "";
   return (
-    <aside className="yt-embed" aria-label={"Cartão do YouTube: " + title}>
-      <div className="yt-thumb">
+    <aside className="yt-embed my-2 flex w-[min(420px,100%)] items-start gap-2.5 rounded-[10px] border border-l-[3px] border-line border-l-accent bg-surface p-2" aria-label={"Cartão do YouTube: " + title}>
+      <div className="yt-thumb relative w-40 flex-none overflow-hidden rounded-md bg-canvas">
         <img
           src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}
           alt=""
@@ -57,7 +57,7 @@ export function YouTubeEmbed({
         />
         {duration && <span className="yt-duration">{duration}</span>}
       </div>
-      <div className="yt-info">
+      <div className="yt-info flex min-w-0 flex-col items-start gap-1">
         <a
           className="yt-title"
           href={`https://youtu.be/${id}`}

@@ -12,7 +12,8 @@ import type {} from "@cloudflare/realtimekit-ui";
 type SDK = typeof import("@cloudflare/realtimekit").default;
 export type CallSession = {
   ui: HTMLElement;
-  toggle?: (device: Device, enabled: boolean) => Promise<void>;
+  toggle: (device: Device, enabled: boolean) => Promise<void>;
+  direct: boolean;
   setStreamSettings: (settings: StreamSettings) => Promise<void>;
   startScreenShare: (mode: ShareMode) => Promise<void>;
   stopScreenShare: () => Promise<void>;
@@ -58,23 +59,96 @@ export async function join(
     },
   });
   const ui = document.createElement("rtk-meeting");
+  const canProduceVideo =
+    meeting.self.permissions.canProduceVideo === "ALLOWED";
+  let audioEnabled = meeting.self.audioEnabled;
+  let videoEnabled = meeting.self.videoEnabled;
+  let screenShareEnabled = meeting.self.screenShareEnabled;
+  let cameraError = canProduceVideo
+    ? undefined
+    : "Este canal não permite publicar vídeo. O preset da chamada precisa liberar a câmera.";
+  const reportMedia = (patch: Partial<MediaState> = {}) => {
+    if (signal.aborted) return;
+    const peers = [...meeting.participants.joined.values()];
+    update({
+      ...idleMedia,
+      audio: audioEnabled,
+      video: videoEnabled,
+      screen: screenShareEnabled,
+      peers: peers.length,
+      participants: peers.map((participant) => ({
+        id: participant.id,
+        name: participant.name,
+        live: participant.screenShareEnabled,
+        speaking: false,
+        volume: () => {},
+      })),
+      ...patch,
+      error: patch.error ?? cameraError,
+    });
+  };
+  const onParticipantChange = () => reportMedia();
+  const onAudio = ({ audioEnabled: enabled }: { audioEnabled: boolean }) => {
+    audioEnabled = enabled;
+    reportMedia();
+  };
+  const onVideo = ({ videoEnabled: enabled }: { videoEnabled: boolean }) => {
+    videoEnabled = enabled;
+    reportMedia();
+  };
   const stopScreenShare = async () => {
     if (!meeting.self?.disableScreenShare)
       throw Error("Controle de captura indisponível");
     await meeting.self.disableScreenShare();
   };
-  const onShare = ({ screenShareEnabled }: { screenShareEnabled: boolean }) => {
-    if (!signal.aborted && !screenShareEnabled)
-      update({
-        ...idleMedia,
-        audio: false,
-        video: false,
-        screen: false,
-      });
+  const onShare = ({
+    screenShareEnabled: enabled,
+  }: {
+    screenShareEnabled: boolean;
+  }) => {
+    screenShareEnabled = enabled;
+    reportMedia();
   };
+  const onPermission = ({
+    kind,
+    message,
+  }: {
+    kind: "audio" | "video" | "screenshare";
+    message: string;
+  }) => {
+    if (kind !== "video") return;
+    cameraError =
+      message === "DENIED"
+        ? "Permita o acesso à câmera nas configurações do navegador."
+        : message === "SYSTEM_DENIED"
+          ? "O sistema operacional bloqueou o acesso à câmera."
+          : message === "COULD_NOT_START"
+            ? "A câmera não iniciou. Verifique se outro aplicativo está usando o dispositivo."
+            : message === "NO_DEVICES_AVAILABLE"
+              ? "Nenhuma câmera foi encontrada neste dispositivo."
+              : !canProduceVideo
+                ? "Este canal não permite publicar vídeo. O preset da chamada precisa liberar a câmera."
+                : undefined;
+    reportMedia();
+  };
+  meeting.self.on("audioUpdate", onAudio);
+  meeting.self.on("videoUpdate", onVideo);
   meeting.self.on("screenShareUpdate", onShare);
+  meeting.self.on("mediaPermissionUpdate", onPermission);
+  meeting.participants.on("participantJoined", onParticipantChange);
+  meeting.participants.on("participantLeft", onParticipantChange);
+  meeting.participants.on("participantsCleared", onParticipantChange);
+  meeting.participants.on("participantsUpdate", onParticipantChange);
+  reportMedia();
   const close = () => {
+    meeting.self.off("audioUpdate", onAudio);
+    meeting.self.off("videoUpdate", onVideo);
     meeting.self.off("screenShareUpdate", onShare);
+    meeting.self.off("mediaPermissionUpdate", onPermission);
+    meeting.participants.off("participantJoined", onParticipantChange);
+    meeting.participants.off("participantLeft", onParticipantChange);
+    meeting.participants.off("participantsCleared", onParticipantChange);
+    meeting.participants.off("participantsUpdate", onParticipantChange);
     ui.remove();
     void stopScreenShare()
       .catch(() => {})
@@ -90,6 +164,17 @@ export async function join(
   ui.meeting = meeting;
   return {
     ui,
+    direct: false,
+    toggle: async (device, enabled) => {
+      if (device === "audio") {
+        if (enabled) await meeting.self.enableAudio();
+        else meeting.self.disableAudio();
+      } else if (enabled) {
+        await meeting.self.enableVideo();
+      } else {
+        meeting.self.disableVideo();
+      }
+    },
     startScreenShare: async (mode) => {
       signal.throwIfAborted();
       if (
@@ -102,7 +187,8 @@ export async function join(
       const track = meeting.self.screenShareTracks?.video;
       if (track) {
         if (mode === "game") track.contentHint = "motion";
-        update({ ...idleMedia, screen: true });
+        screenShareEnabled = true;
+        reportMedia({ screen: true });
       }
       if (signal.aborted) {
         await stopScreenShare();
@@ -113,9 +199,8 @@ export async function join(
       const track = meeting.self?.screenShareTracks?.video;
       if (!track) throw Error("Faixa de transmissão indisponível");
       await constrainStreamTrack(track, settings);
-      update({
-        ...idleMedia,
-        screen: true,
+      reportMedia({
+        screen: screenShareEnabled,
         quality: settings.quality,
         fps: settings.fps,
       });

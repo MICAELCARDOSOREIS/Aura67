@@ -41,6 +41,7 @@ it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async 
       setAttribute: vi.fn(),
       append: vi.fn(),
       remove: vi.fn(),
+      play: vi.fn().mockResolvedValue(undefined),
     }),
   });
   vi.stubGlobal(

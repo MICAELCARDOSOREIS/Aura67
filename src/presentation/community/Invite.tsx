@@ -43,21 +43,24 @@ export function Invite({
     }
   }
   return (
-    <section className="server-action invite-tools">
-      <h3>
-        <Users size={19} />
+    <section className="server-action min-w-0 p-3.5">
+      <h3 className="mb-2 mt-0 flex items-center gap-2.5 text-base font-semibold">
+        <Users className="text-[#b8beff]" size={19} />
         Convidar pessoas
       </h3>
-      <p>Cada convite vale por 24 horas e só pode ser usado uma vez.</p>
+      <p className="m-0 text-sm leading-5 text-muted">
+        Cada convite vale por 24 horas e só pode ser usado uma vez.
+      </p>
       {code && (
         <input
+          className="mt-3 min-h-11 w-full rounded-[9px] border border-[#828592] bg-canvas px-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c1c7ff]"
           readOnly
           aria-label="Convite gerado"
           value={value}
           onFocus={(e) => e.currentTarget.select()}
         />
       )}
-      <div>
+      <div className="mt-3 flex flex-wrap gap-2">
         {code && (
           <Button onClick={copy}>
             <Copy size={16} />
@@ -78,7 +81,11 @@ export function Invite({
           {code ? "Novo convite" : "Gerar convite"}
         </Button>
       </div>
-      {status && <p role="status">{status}</p>}
+      {status && (
+        <p className="mb-0 mt-2 text-sm text-[#a4e5cd]" role="status">
+          {status}
+        </p>
+      )}
     </section>
   );
 }

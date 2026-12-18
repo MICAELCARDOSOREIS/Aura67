@@ -34,39 +34,49 @@ function Home() {
   }, []);
 
   return (
-    <main id="conteudo" className={user ? "workspace" : undefined}>
-      <a className="skip-link" href="#conteudo-principal">
+    <main
+      id="conteudo"
+      className={`mx-auto flex h-dvh w-full flex-col ${user ? "workspace min-h-0 max-w-none bg-surface-raised px-0" : "min-h-[520px] max-w-[1440px] px-8"}`}
+    >
+      <a
+        className="skip-link absolute left-4 top-[-80px] z-[100] rounded-xl border border-line bg-accent px-3.5 py-2.5 font-semibold text-on-accent focus-visible:top-4"
+        href="#conteudo-principal"
+      >
         Pular para o conteúdo
       </a>
       {!user && (
-        <header className="topbar">
-          <a className="brand" href="/" aria-label="aura67 — início">
-            <img src="/marca.svg" alt="" width="36" height="36" />
-            <span className="brand-word">
+        <header className="topbar flex min-h-[76px] items-center justify-between gap-4">
+          <a
+            className="brand inline-flex min-h-11 items-center gap-2.5 text-ink no-underline"
+            href="/"
+            aria-label="aura67 — início"
+          >
+            <img className="block rounded-[11px]" src="/marca.svg" alt="" width="36" height="36" />
+            <span className="brand-word text-[23px] font-semibold leading-none tracking-[-0.045em]">
               aura<span>67</span>
             </span>
           </a>
         </header>
       )}
       {!online && (
-        <p className="connection-state" role="status">
+        <p className="connection-state border border-line bg-surface px-3 py-2 text-muted" role="status">
           Sem conexão. As mensagens locais continuam disponíveis; o envio remoto
           será retomado ao reconectar.
         </p>
       )}
-      <div id="conteudo-principal">
+      <div id="conteudo-principal" className="flex min-h-0 flex-1 flex-col">
         {invalid && user !== "local" ? (
-          <div className="auth-panel">
+          <div className="auth-panel mx-auto my-auto w-full max-w-[476px] rounded-[10px] border border-line bg-surface p-[clamp(24px,5vw,44px)] shadow-[0_24px_70px_rgb(0_0_0_/_22%)]">
             <h1>Configuração incompleta</h1>
             <p>Confira a configuração do Supabase para entrar.</p>
           </div>
         ) : user === undefined ? (
-          <div className="auth-panel" role="status">
+          <div className="auth-panel mx-auto my-auto w-full max-w-[476px] rounded-[10px] border border-line bg-surface p-[clamp(24px,5vw,44px)] shadow-[0_24px_70px_rgb(0_0_0_/_22%)]" role="status">
             <span className="status-dot" aria-hidden="true" />
             Verificando sessão…
           </div>
         ) : !user ? (
-          <div className="welcome auth-panel">
+          <div className="welcome auth-panel mx-auto my-auto w-full max-w-[476px] rounded-[10px] border border-line bg-surface p-[clamp(24px,5vw,44px)] shadow-[0_24px_70px_rgb(0_0_0_/_22%)] text-center">
             <h1>
               {mode === "signup" ? "Crie sua conta" : "Boas-vindas ao aura67!"}
             </h1>
@@ -76,7 +86,7 @@ function Home() {
                 : "Entre para continuar suas conversas."}
             </p>
             <form
-              className="auth-form"
+              className="auth-form mt-6 flex flex-col gap-3 text-left"
               onSubmit={(event) => {
                 event.preventDefault();
                 void login(new FormData(event.currentTarget));
@@ -136,27 +146,19 @@ function Home() {
           </div>
         ) : (
           <Community key={user} user={user} account={account} logout={logout}>
-            {(
-              room,
-              title,
-              nickname,
-              canModerate,
-              members,
-              direct,
-              musicOpen,
-              toggleMusic,
-            ) => (
+            {(view) => (
               <Conversation
-                key={user + room}
+                key={user + view.room}
                 user={user}
-                room={room}
-                title={title}
-                nickname={nickname}
-                canModerate={canModerate}
-                members={members}
-                direct={direct}
-                musicOpen={musicOpen}
-                toggleMusic={toggleMusic}
+                room={view.room}
+                title={view.title}
+                nickname={view.nickname}
+                canModerate={view.canModerate}
+                members={view.members}
+                direct={view.direct}
+                musicOpen={view.musicOpen}
+                toggleMusic={view.toggleMusic}
+                composerRef={view.composerRef}
               />
             )}
           </Community>

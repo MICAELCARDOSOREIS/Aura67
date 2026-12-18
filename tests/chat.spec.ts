@@ -53,9 +53,9 @@ test("mostra estado offline e reconcilia ao voltar", async ({
 }) => {
   await page.goto("/");
   await context.setOffline(true);
-  await expect(page.getByRole("status")).toContainText("Sem conexão");
+  await expect(page.locator(".connection-state")).toContainText("Sem conexão");
   await context.setOffline(false);
-  await expect(page.getByRole("status")).not.toBeVisible();
+  await expect(page.locator(".connection-state")).not.toBeVisible();
 });
 
 test("permite pular a navegação pelo teclado", async ({ page }) => {

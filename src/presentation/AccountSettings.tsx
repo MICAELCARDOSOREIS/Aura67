@@ -1,6 +1,7 @@
 import { useState, type RefObject } from "react";
 import {
   Bell,
+  Check,
   Download,
   FileJson,
   FileText,
@@ -28,35 +29,53 @@ export function AccountSettings({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<"idle" | "saved" | "error">("idle");
   const value = draft ?? nickname;
   const next = value.trim();
   const display = next || nickname || "Você";
   const changed = next !== nickname && next.length > 0;
+  function saveProfile() {
+    if (!changed || vm.busy || profileSaving) return;
+    setProfileSaving(true);
+    setProfileFeedback("idle");
+    vm.run("profile", next, undefined, {
+      onSuccess: () => {
+        setProfileSaving(false);
+        setProfileFeedback("saved");
+      },
+      onError: () => {
+        setProfileSaving(false);
+        setProfileFeedback("error");
+      },
+    });
+  }
   const profile = (
     <form
-      className="profile-settings"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !vm.busy) vm.run("profile", next);
+        saveProfile();
       }}
     >
-      <div className="profile-preview">
-        <div className="profile-cover" />
-        <div className="profile-identity">
-          <span aria-hidden="true" className="avatar">
+      <div className="mb-2 overflow-hidden rounded-2xl border border-line bg-surface">
+        <div className="h-20 bg-[url('/serra.svg')] bg-cover bg-[center_49%]" aria-hidden="true" />
+        <div className="flex items-end gap-3 px-4 pb-3">
+          <span aria-hidden="true" className="avatar -mt-7 grid size-[68px] flex-none place-items-center rounded-full border-[5px] border-surface bg-[#6553cc] text-2xl font-bold text-white">
             {Array.from(display)[0].toUpperCase()}
           </span>
-          <div>
-            <strong dir="auto">{display}</strong>
-            <p>{online ? "Conta conectada" : "Perfil local"}</p>
+          <div className="profile-identity min-w-0 pb-1">
+            <strong className="block truncate text-lg leading-6" dir="auto">{display}</strong>
+            <p className="m-0 text-sm text-muted">{online ? "Conta conectada" : "Perfil local"}</p>
           </div>
         </div>
       </div>
-      <div className="profile-label">
+      <div className="flex items-center justify-between gap-3 text-sm font-semibold">
         <label htmlFor="community-profile">Seu apelido</label>
-        <span>{value.length}/32</span>
+        <span className="font-normal tabular-nums text-muted">{value.length}/32</span>
       </div>
       <input
+        className="block min-h-11 w-full rounded-lg border border-[#777b89] bg-canvas px-3 py-2 text-ink outline-none transition-colors focus-visible:border-[#aeb6ff] focus-visible:ring-2 focus-visible:ring-[#aeb6ff]/30 motion-reduce:transition-none"
         id="community-profile"
         name="nickname"
         autoComplete="nickname"
@@ -69,29 +88,72 @@ export function AccountSettings({
         onChange={(event) => {
           vm.clearNotice();
           setDraft(event.target.value);
+          setProfileFeedback("idle");
         }}
       />
-      <p id="profile-help">
-        {online
-          ? "Este nome aparece nas suas mensagens e na lista de membros."
-          : "Seu apelido e suas conversas ficam neste navegador."}
+      <p className="m-0 text-sm leading-5 text-muted" id="profile-help">
+        {changed
+          ? online
+            ? "Este novo nome aparecerá nas suas mensagens e na lista de membros."
+            : "Este novo apelido será usado no seu perfil local."
+          : online
+            ? "Este nome aparece nas suas mensagens e na lista de membros. Edite-o para habilitar o salvamento."
+            : "Seu apelido e suas conversas ficam neste navegador. Edite-o para habilitar o salvamento."}
       </p>
-      <div className="settings-actions">
+      {profileSaving || profileFeedback !== "idle" ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm ${
+            profileFeedback === "error"
+              ? "border-[#a94752] bg-[#3c2328] text-[#ffc2b8]"
+              : profileFeedback === "saved"
+                ? "border-[#367a5b] bg-[#1d3329] text-[#a4e5cd]"
+                : "border-line bg-surface-raised text-muted"
+          }`}
+          role={profileFeedback === "error" ? "alert" : "status"}
+          aria-live={profileFeedback === "error" ? "assertive" : "polite"}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {profileFeedback === "saved" && <Check size={16} aria-hidden="true" />}
+            {profileSaving
+              ? "Salvando apelido…"
+              : profileFeedback === "saved"
+                ? "Apelido salvo."
+                : "Não foi possível salvar o apelido."}
+          </span>
+          {profileFeedback === "error" && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-8 px-2 text-[#ffc2b8] underline underline-offset-2"
+              disabled={profileSaving || vm.busy}
+              onClick={saveProfile}
+            >
+              Tentar novamente
+            </Button>
+          )}
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
         {draft !== null && value !== nickname && (
           <Button
             type="button"
             variant="ghost"
             onClick={() => {
               setDraft(null);
+              setProfileFeedback("idle");
               vm.clearNotice();
             }}
           >
             Desfazer
           </Button>
         )}
-        <Button disabled={!changed || vm.busy}>Salvar alterações</Button>
+        <Button disabled={!changed || vm.busy || profileSaving}>
+          {profileSaving ? "Salvando…" : "Salvar apelido"}
+        </Button>
       </div>
-      {personalization}
+      <div className="mt-1 rounded-2xl border border-line bg-surface p-3">
+        {personalization}
+      </div>
     </form>
   );
   const alerts = (
@@ -150,7 +212,7 @@ export function AccountSettings({
         <button
           type="button"
           key={format}
-          className="export-option"
+          className="export-option mt-3 flex w-full items-center gap-2.5 rounded-xl border border-line bg-surface p-3.5 text-left text-ink hover:bg-surface-hover"
           aria-label={"Exportar " + label}
           disabled={vm.busy}
           onClick={() => vm.task(format)}
@@ -174,6 +236,7 @@ export function AccountSettings({
       onReset={() => {
         vm.clearNotice();
         setConfirmExit(false);
+        setProfileFeedback("idle");
       }}
       sections={[
         { label: "Seu perfil", icon: UserRound, content: profile },

@@ -9,7 +9,9 @@ test("envia, reage e cita por toque, alternando fila de música e membros", asyn
   const input = page.getByLabel("Mensagem", { exact: true });
   await input.fill("Saudação por toque");
   await input.press("Enter");
-  const item = page.locator("article").filter({ hasText: "Saudação por toque" });
+  const item = page
+    .locator("article")
+    .filter({ hasText: "Saudação por toque" });
   await item.getByLabel("Reagir 👍").tap();
   await expect(item.getByText("👍 1")).toBeVisible();
   await item.getByLabel("Responder citando esta mensagem").tap();
@@ -21,7 +23,10 @@ test("envia, reage e cita por toque, alternando fila de música e membros", asyn
   await expect(
     page.getByRole("heading", { name: "Fila de música" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Fechar fila de música" }).tap();
+  await page
+    .locator(".music-queue")
+    .getByRole("button", { name: "Fechar fila de música" })
+    .tap();
   await expect(
     page.getByRole("heading", { name: "Fila de música" }),
   ).toBeHidden();

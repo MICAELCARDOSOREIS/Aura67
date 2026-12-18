@@ -10,182 +10,40 @@ import {
   Mic,
   MicOff,
   VideoOff,
+  Info,
+  LoaderCircle,
 } from "lucide-react";
 import { Button } from "./button";
-import { join, type CallSession } from "../infra/call";
-import {
-  idleMedia,
-  type Device,
-  type StreamQuality,
-  type StreamSettings,
+import { useCall } from "./useCall";
+import type {
+  Device,
+  StreamQuality,
+  StreamSettings,
 } from "../infra/directCall";
-import { recordEvent } from "../infra/telemetry";
-import {
-  confirmConsent,
-  initialConsent,
-  requestConsent,
-  revokeConsent,
-  type ScreenShareConsent,
-  type ShareMode,
-} from "../domain/call";
+import type { ShareMode } from "../domain/call";
 import { createPortal } from "react-dom";
-function useCall(room: string, nickname: string) {
-  const mount = useRef<HTMLDivElement>(null);
-  const session = useRef<CallSession | null>(null);
-  const [media, setMedia] = useState(idleMedia);
-  const [busy, setBusy] = useState(false);
-  const [choice, choose] = useState<ShareMode | "video">("video");
-  const [mode, setMode] = useState<ShareMode>("screen");
-  const [active, setActive] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [notice, tell] = useState("");
-  const [consent, setConsent] = useState<ScreenShareConsent>(initialConsent);
-  useEffect(() => {
-    if (!active) return;
-    const controller = new AbortController();
-    tell("Conectando…");
-    setReady(false);
-    setConsent(
-      choice === "video" ? initialConsent : requestConsent(initialConsent),
-    );
-    join(
-      room,
-      controller.signal,
-      (state) => {
-        if (controller.signal.aborted) return;
-        setMedia(state);
-        if (!state.screen) {
-          setConsent((c) => (c.phase === "sharing" ? revokeConsent() : c));
-          tell(state.error ?? "");
-        } else if (state.error) tell(state.error);
-      },
-      nickname,
-    )
-      .then((callSession) => {
-        if (!controller.signal.aborted) {
-          session.current = callSession;
-          mount.current?.replaceChildren(callSession.ui);
-          setReady(true);
-          tell("");
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          tell("Chamada indisponível. Verifique se o canal está configurado.");
-      });
-    return () => {
-      session.current = null;
-      setReady(false);
-      setConsent(revokeConsent());
-      controller.abort();
-    };
-  }, [active, room, choice]);
-  async function confirmScreenShare() {
-    const current = session.current;
-    if (!current) return;
-    setBusy(true);
-    try {
-      const granted = confirmConsent(consent);
-      await current.startScreenShare(mode);
-      if (current !== session.current) return;
-      setConsent(granted);
-      recordEvent("call_consent", "screen_share_started", { ok: true });
-      tell("");
-    } catch {
-      if (current !== session.current) return;
-      setConsent(revokeConsent());
-      recordEvent("call_consent", "screen_share_denied", { ok: false });
-      tell("Não foi possível iniciar o compartilhamento de tela.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function stopScreenShare() {
-    try {
-      await session.current?.stopScreenShare();
-    } catch {
-      tell(
-        "Não foi possível confirmar a parada. Interrompa a captura pelo navegador ou saia da chamada.",
-      );
-      return;
-    }
-    setConsent(revokeConsent());
-    recordEvent("call_consent", "screen_share_stopped", { ok: true });
-    tell("");
-  }
-  return {
-    mount,
-    notice,
-    ready,
-    active,
-    busy,
-    media,
-    direct: ready && !!session.current?.toggle,
-    canSetStreamSettings: ready && !!session.current?.setStreamSettings,
-    choice,
-    choose,
-    game: mode === "game",
-    enter: () => {
-      if (choice !== "video") setMode(choice);
-      setActive(true);
-    },
-    toggle: async (device: Device) => {
-      setBusy(true);
-      try {
-        await session.current?.toggle?.(device, !media[device]);
-      } catch {
-        tell("Confira as permissões de câmera e microfone no navegador.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    setStreamSettings: async (settings: StreamSettings) => {
-      setBusy(true);
-      try {
-        await session.current?.setStreamSettings(settings);
-        tell("");
-      } catch {
-        tell("Não foi possível aplicar essa qualidade. Tente uma opção menor.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    consent,
-    title: !active
-      ? "Chamada"
-      : consent.phase === "sharing"
-        ? mode === "game"
-          ? "Jogo ao vivo"
-          : "Tela compartilhada"
-        : choice === "game"
-          ? "Go Live"
-          : choice === "screen"
-            ? "Compartilhamento de tela"
-            : "Chamada",
-    askScreenShare: (next: ShareMode) => {
-      setMode(next);
-      setConsent((c) => requestConsent(c));
-    },
-    cancelScreenShare: () => setConsent(revokeConsent()),
-    confirmScreenShare,
-    stopScreenShare,
-  };
-}
 export function Call({
   room,
   onLeave,
+  onActiveChange,
   sidebar,
   title,
   nickname,
+  minimized = false,
+  onRestore,
 }: {
   sidebar: HTMLElement | null;
   title: string;
   nickname: string;
   room: string;
   onLeave: () => void;
+  onActiveChange: (active: boolean) => void;
+  minimized?: boolean;
+  onRestore: () => void;
 }) {
   const vm = useCall(room, useRef(nickname).current);
   const player = useRef<HTMLDivElement>(null);
+  const leaveButton = useRef<HTMLButtonElement>(null);
   const [fullError, setFullError] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -193,17 +51,47 @@ export function Call({
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
+  useEffect(() => {
+    if (vm.active) leaveButton.current?.focus();
+  }, [vm.active]);
   async function toggleFull() {
     setFullError(false);
     if (full) await document.exitFullscreen();
     else await player.current?.requestFullscreen();
   }
+  function leave() {
+    if (vm.active && !window.confirm("Sair desta chamada?")) return;
+    if (document.fullscreenElement === player.current)
+      void document.exitFullscreen();
+    onLeave();
+  }
   return (
     <section
-      className="channel-call"
+      className={minimized ? "call-miniplayer fixed inset-x-3 bottom-3 z-[40] mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-line bg-surface-raised p-3 shadow-xl sm:inset-x-auto sm:right-5 sm:w-[min(640px,calc(100vw-40px))]" : `channel-call min-w-0 min-h-0 overflow-auto ${vm.active ? "flex-1 bg-[#08090c]" : "flex-none max-h-[max(55%,calc(100%_-_155px))] bg-surface-raised"}`}
       data-active={vm.active}
       aria-labelledby="call-dialog-title"
     >
+      {minimized && (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="grid size-9 flex-none place-items-center rounded-full bg-[#343650] font-semibold text-[#d1d5ff]" aria-hidden="true">
+            {Array.from(nickname)[0]?.toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <strong className="block truncate">Voz · {title}</strong>
+            <span className="block text-xs text-muted">Chamada ativa</span>
+          </div>
+          <Button variant="ghost" title={vm.media.audio ? "Desligar microfone" : "Ligar microfone"} aria-label={vm.media.audio ? "Desligar microfone" : "Ligar microfone"} aria-pressed={vm.media.audio} disabled={!vm.ready || vm.busy} onClick={() => void vm.toggle("audio")}>
+            {vm.media.audio ? <Mic size={18} /> : <MicOff size={18} />}
+          </Button>
+          <Button variant="ghost" title="Voltar à chamada" aria-label="Voltar à chamada" onClick={onRestore}>
+            <Maximize size={18} />
+          </Button>
+          <Button className="exit-now" title="Sair da chamada" aria-label="Sair da chamada" onClick={leave}>
+            Sair
+          </Button>
+        </div>
+      )}
+      <div hidden={minimized} aria-hidden={minimized} inert={minimized}>
       {sidebar &&
         vm.ready &&
         createPortal(
@@ -226,11 +114,14 @@ export function Call({
           </>,
           sidebar,
         )}
-      <div className="call-player" ref={player}>
-        <div className="call-dialog-head">
+      <div
+        className={`call-player ${vm.active ? "flex h-full w-full flex-col gap-1.5 overflow-auto bg-[#08090c] px-3 py-2" : "mx-auto w-full max-w-[960px] px-4 pb-3 pt-2.5"}`}
+        ref={player}
+      >
+        <div className={`call-dialog-head flex flex-wrap items-center justify-between gap-4 ${vm.active ? "gap-1.5 border-0 p-0" : "border-b border-line pb-2"}`}>
           <div>
-            <p className="eyebrow">Conversa ao vivo</p>
-            <h2 id="call-dialog-title">
+            <p className="eyebrow m-0 text-xs font-medium text-quiet">Conversa ao vivo</p>
+            <h2 className="m-0 mt-0.5 text-lg font-bold tracking-tight sm:text-xl" id="call-dialog-title">
               {vm.title} · {title}
             </h2>
           </div>
@@ -263,7 +154,7 @@ export function Call({
                   onClick={() => vm.askScreenShare("game")}
                 >
                   <Gamepad2 size={18} />
-                  Go Live
+                  Entrar ao vivo
                 </Button>
               </>
             )}
@@ -277,11 +168,8 @@ export function Call({
             )}
             <Button
               variant="ghost"
-              onClick={() => {
-                if (document.fullscreenElement === player.current)
-                  void document.exitFullscreen();
-                onLeave();
-              }}
+              ref={leaveButton}
+              onClick={leave}
             >
               {vm.active ? (
                 "Sair da chamada"
@@ -292,45 +180,68 @@ export function Call({
           </div>
         </div>
         {!vm.active && (
-          <div className="call-intro">
-            <fieldset className="call-modes">
-              <legend className="sr-only">Modo de chamada</legend>
+          <div className="flex w-full flex-col items-stretch gap-3 py-2.5">
+            <fieldset className="m-0 grid w-full grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-3">
+              <legend className="col-span-full mb-2 p-0 text-sm font-semibold text-ink">
+                Como você quer entrar?
+              </legend>
               {(
                 [
-                  ["screen", "Compartilhamento de tela", MonitorUp],
-                  ["game", "Transmissões de jogos (Go Live)", Gamepad2],
-                  ["video", "Chamadas de vídeo", Video],
+                  ["screen", "Compartilhar tela", "Mostre uma janela ou monitor.", MonitorUp],
+                  ["game", "Transmitir jogo", "Compartilhe a janela do jogo.", Gamepad2],
+                  ["video", "Chamada de vídeo", "Converse com câmera opcional.", Video],
                 ] as const
-              ).map(([key, label, Icon]) => (
-                <label key={key}>
+              ).map(([key, label, description, Icon]) => (
+                <label
+                  className={`group relative grid min-h-[84px] cursor-pointer grid-cols-[36px_minmax(0,1fr)_18px] items-start gap-x-2.5 rounded-xl border p-3 text-left transition-colors duration-150 motion-reduce:transition-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#c1c7ff] ${
+                    vm.choice === key
+                      ? "border-[#626ce6] bg-[#343650] shadow-[inset_0_0_0_1px_#626ce6]"
+                      : "border-line bg-canvas/50 [@media(hover:hover)]:hover:border-[#626ce6]/60 [@media(hover:hover)]:hover:bg-surface-hover"
+                  }`}
+                  key={key}
+                >
                   <input
                     type="radio"
-                    className="sr-only"
+                    className="peer sr-only"
                     name="call-mode"
                     checked={vm.choice === key}
                     onChange={() => vm.choose(key)}
                   />
-                  <Icon size={22} aria-hidden="true" />
-                  <span>{label}</span>
-                  {vm.choice === key && <Check size={18} aria-hidden="true" />}
+                  <span className={`grid size-9 place-items-center rounded-lg ${vm.choice === key ? "bg-[#4b528d] text-[#d1d5ff]" : "bg-surface-hover text-[#bdc4ff]"}`}>
+                    <Icon size={19} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold leading-5 text-ink">
+                      {label}
+                    </span>
+                    <span className="mt-1 block text-xs leading-4 text-muted">
+                      {description}
+                    </span>
+                  </span>
+                  {vm.choice === key ? (
+                    <Check className="mt-0.5 text-[#c5caff]" size={18} aria-hidden="true" />
+                  ) : (
+                    <span className="mt-0.5 size-[18px] rounded-full border border-[#737786]" aria-hidden="true" />
+                  )}
                 </label>
               ))}
             </fieldset>
-            <p>
-              Você entra com câmera e microfone desligados. Ative cada um quando
-              quiser.
-            </p>
-            <p>
-              O modo direto aceita até quatro pessoas e pode revelar seu
-              endereço IP aos participantes.
-            </p>
-            <Button autoFocus className="join-call" onClick={vm.enter}>
+            <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-raised px-3 py-2.5 text-xs leading-5 text-muted">
+              <Info className="mt-0.5 flex-none text-[#b8beff]" size={16} aria-hidden="true" />
+              <p className="m-0">
+                Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. O modo direto aceita até quatro pessoas e pode revelar seu endereço IP aos participantes.
+              </p>
+            </div>
+            <Button autoFocus className="join-call min-h-11 w-full justify-center rounded-xl text-[15px] font-semibold" onClick={() => {
+              vm.enter();
+              onActiveChange(true);
+            }}>
               Entrar na chamada
             </Button>
           </div>
         )}
         {vm.direct && (
-          <div className="call-controls">
+          <div className={`call-controls flex flex-wrap items-center gap-3 ${vm.active ? "justify-center py-1" : "py-4"}`}>
             <Button
               disabled={vm.busy}
               variant="ghost"
@@ -412,7 +323,7 @@ export function Call({
         )}
         {vm.ready && vm.consent.phase === "awaiting_consent" && (
           <div
-            className="consent-banner"
+            className="consent-banner mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent p-4"
             role="alertdialog"
             aria-labelledby="screen-consent-title"
           >
@@ -453,7 +364,7 @@ export function Call({
           </div>
         )}
         {vm.consent.phase === "sharing" && (
-          <section className="live-status" aria-live="polite">
+          <section className="live-status my-3 flex items-start gap-3 rounded-xl p-3" aria-live="polite">
             <span className="live-status-dot" aria-hidden="true" />
             <div>
               <strong>{vm.game ? "Jogo ao vivo" : "Tela compartilhada"}</strong>
@@ -477,10 +388,84 @@ export function Call({
             )}
           </section>
         )}
-        <p className="call-notice" role="status">
-          {fullError ? "Tela cheia indisponível neste navegador." : vm.notice}
+        <p
+          className="call-notice"
+          role="status"
+          hidden={!vm.ready || (!fullError && !vm.notice && !vm.media.error)}
+        >
+          {fullError
+            ? "Tela cheia indisponível neste navegador."
+            : vm.notice || vm.media.error}
         </p>
-        <div hidden={!vm.active} ref={vm.mount} className="call-stage" />
+        <div
+          hidden={!vm.active}
+          className={`call-stage flex ${vm.media.peers === 0 && !vm.media.video && !vm.media.screen ? "min-h-[180px] flex-none" : "min-h-[min(48dvh,420px)] flex-1 sm:min-h-[min(58dvh,520px)]"} items-center justify-center rounded-2xl border-0 bg-black p-4`}
+          aria-busy={!vm.ready && !vm.connectError}
+        >
+          {vm.ready && vm.media.peers === 0 && !vm.media.video && !vm.media.screen && (
+            <div className="grid justify-items-center gap-2 rounded-2xl bg-[#17181e] px-7 py-5 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
+                {Array.from(nickname)[0]?.toUpperCase()}
+              </span>
+              <strong>{nickname}</strong>
+              <span className="text-sm text-muted">
+                {vm.notice.includes("Câmera bloqueada") ? "Câmera bloqueada pelo navegador" : "Câmera desligada"}
+              </span>
+            </div>
+          )}
+          {vm.active && !vm.ready && (
+            <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#17181e] px-6 py-8 text-center shadow-xl">
+              <span className="grid size-14 place-items-center rounded-2xl bg-[#343650] text-[#c5caff]">
+                {vm.connectError ? (
+                  <VideoOff size={25} aria-hidden="true" />
+                ) : (
+                  <LoaderCircle className="animate-spin motion-reduce:animate-none" size={25} aria-hidden="true" />
+                )}
+              </span>
+              <div>
+                <h3 className="m-0 text-lg font-semibold text-ink">
+                  {vm.connectError ? "Não foi possível conectar" : "Entrando na chamada"}
+                </h3>
+                <p
+                  className={`mb-0 mt-2 text-sm leading-5 ${vm.connectError ? "text-danger" : "text-muted"}`}
+                  role={vm.connectError ? "alert" : "status"}
+                  aria-live={vm.connectError ? "assertive" : "polite"}
+                >
+                  {vm.connectError
+                    ? vm.notice
+                    : "Estamos preparando a sala. Seus controles de áudio e vídeo estarão disponíveis assim que conectar."}
+                </p>
+              </div>
+              {vm.connectError && (
+                <Button
+                  type="button"
+                  className="min-h-10 px-5"
+                  onClick={vm.retry}
+                >
+                  Tentar novamente
+                </Button>
+              )}
+            </div>
+          )}
+          {/* O SDK controla somente este host vazio; o estado React fica como irmão. */}
+          <div
+            ref={vm.mount}
+            className={vm.ready ? "grid min-h-0 w-full flex-1 self-stretch" : "hidden"}
+            hidden={!vm.ready}
+          />
+          {vm.ready && !vm.direct && (
+            <p
+              className="m-0 px-2 pb-2 text-center text-xs text-muted"
+              role="status"
+              aria-live="polite"
+            >
+              {vm.media.video
+                ? "Câmera ligada."
+                : "Câmera desligada. Use o botão de câmera na barra da chamada para transmitir."}
+            </p>
+          )}
+        </div>
+      </div>
       </div>
     </section>
   );

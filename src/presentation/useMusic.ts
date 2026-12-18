@@ -4,6 +4,17 @@ import { videoId } from "../domain/music";
 import { playlist } from "../infra/music";
 import { searchYouTube, type MusicSearchResult } from "../infra/musicSearch";
 import { mountPlayer } from "../infra/youtube";
+export function useCurrentMusic(room: string, user: string) {
+  const repo = useMemo(() => playlist(room), [room]);
+  const query = useQuery({
+    queryKey: ["music", user, room],
+    queryFn: repo.load,
+    refetchInterval: user === "local" ? false : 30000,
+  });
+  return {
+    id: query.data?.started ? query.data.videos?.[0] : undefined,
+  };
+}
 export function useMusicQueue(
   user: string,
   room: string,
@@ -54,6 +65,7 @@ export function useMusic(room: string, user: string) {
   } | null>(null);
   const search = useMutation({
     mutationFn: (q: string) => searchYouTube(q),
+    onMutate: () => setResults([]),
     onSuccess: (items) => setResults(items),
   });
   useEffect(
@@ -126,6 +138,7 @@ export function useMusic(room: string, user: string) {
     results,
     searching: search.isPending,
     searchError: search.isError,
+    searchSuccess: search.isSuccess,
     search: () => search.mutate(term),
     isPending,
     isError,

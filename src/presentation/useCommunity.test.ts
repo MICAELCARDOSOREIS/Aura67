@@ -49,9 +49,11 @@ describe("regras de pedido de amizade", () => {
     expect(requestFriendNotice(me, me, [])).toBe(
       "Esse é o seu ID. Use o ID de outra pessoa.",
     );
-    expect(requestFriendNotice(me, friend, [
-      { sender: stranger, recipient: stranger, room: null },
-    ])).toBeNull();
+    expect(
+      requestFriendNotice(me, friend, [
+        { sender: stranger, recipient: stranger, room: null },
+      ]),
+    ).toBeNull();
     expect(requestFriendNotice(me, friend, undefined)).toBeNull();
     expect(
       requestFriendNotice(me, friend, [

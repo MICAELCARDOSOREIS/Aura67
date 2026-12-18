@@ -7,6 +7,8 @@ type Section = { label: string; icon: LucideIcon; content: ReactNode };
 export function SettingsDialog({
   dialog,
   title,
+  description,
+  layout = "default",
   sections,
   notice,
   onReset,
@@ -15,6 +17,8 @@ export function SettingsDialog({
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   title: string;
+  description?: string;
+  layout?: "default" | "wide";
   sections: Section[];
   notice: string;
   onReset: () => void;
@@ -33,7 +37,7 @@ export function SettingsDialog({
   return (
     <dialog
       ref={dialog}
-      className="community-dialog"
+      className={`community-dialog fixed inset-0 m-auto overflow-hidden rounded-[20px] border border-line bg-surface-raised p-0 text-ink shadow-[0_8px_24px_#08091040,0_30px_90px_#08091070] ${layout === "wide" ? "community-dialog--wide max-h-[min(92dvh,900px)] w-[min(960px,calc(100vw-32px))]" : "max-h-[88dvh] w-[min(560px,calc(100vw-32px))]"}`}
       aria-labelledby={id}
       onClose={() => {
         setActive(0);
@@ -42,8 +46,15 @@ export function SettingsDialog({
         onDismiss?.();
       }}
     >
-      <header className="dialog-heading">
-        <h2 id={id}>{title}</h2>
+      <header className="dialog-heading flex flex-none items-center justify-between gap-4 border-0 px-5 pb-2 pt-3">
+        <div className="min-w-0">
+          <h2 id={id}>{title}</h2>
+          {description && (
+            <p className="m-0 mt-1 text-sm font-normal leading-5 text-muted">
+              {description}
+            </p>
+          )}
+        </div>
         <Button
           variant="ghost"
           aria-label="Fechar"
@@ -53,14 +64,19 @@ export function SettingsDialog({
           <X size={21} />
         </Button>
       </header>
-      <div className="settings-nav">
-        <div role="tablist" aria-label={title}>
+      <div className="settings-nav flex-none">
+        <div
+          className="flex gap-1.5 overflow-x-auto border-b border-line px-4 pb-3 pt-1"
+          role="tablist"
+          aria-label={title}
+        >
           {sections.map(({ label, icon: Icon }, index) => (
             <button
               type="button"
               key={label}
               id={id + "-tab-" + index}
               role="tab"
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-muted aria-selected:bg-[#363955] aria-selected:text-white max-[480px]:gap-1.5 max-[480px]:px-2 max-[480px]:text-[13px]"
               aria-controls={id + "-page-" + index}
               aria-selected={active === index}
               ref={(node) => {
@@ -90,7 +106,10 @@ export function SettingsDialog({
           ))}
         </div>
       </div>
-      <div className="community-sections" ref={scroll}>
+      <div
+        className="community-sections overflow-auto overscroll-contain bg-surface-raised p-4 max-[480px]:p-2.5"
+        ref={scroll}
+      >
         {sections.map(({ label, content }, index) => (
           <div
             key={label}
@@ -103,10 +122,17 @@ export function SettingsDialog({
           </div>
         ))}
       </div>
-      <p className="community-notice" role="status">
+      <p
+        className="community-notice flex-none text-sm text-muted"
+        role="status"
+      >
         {notice}
       </p>
-      {footer && <div className="settings-footer">{footer}</div>}
+      {footer && (
+        <div className="settings-footer overflow-auto border-t border-line p-2">
+          {footer}
+        </div>
+      )}
     </dialog>
   );
 }

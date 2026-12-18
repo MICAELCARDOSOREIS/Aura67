@@ -71,7 +71,9 @@ export function useCommunity(user: string) {
       target?: string;
     }) => community.run(user, validate(op, value, target)),
     onMutate: () => tell(""),
-    onError: (_, { op }) => tell(actionNotice(op, true)),
+    onError: (_, { op }) => {
+      if (op !== "profile") tell(actionNotice(op, true));
+    },
     onSuccess: async (id, { op, target }) => {
       if (op === "invite" && id && target) {
         setInvite({ space: target, code: id });
@@ -84,7 +86,7 @@ export function useCommunity(user: string) {
         pick("dm");
         select(id);
       }
-      tell(actionNotice(op, false));
+      if (op !== "profile") tell(actionNotice(op, false));
     },
   });
   const members =
@@ -171,11 +173,12 @@ export function useCommunity(user: string) {
       mutation.mutate({ op: "request", value: id }, { onSuccess });
     },
     join: (input: string, onSuccess: () => void) =>
-      mutation.mutate(
-        { op: "join", value: inviteCode(input) },
-        { onSuccess },
-      ),
-    run: (op: Action, value = "", target?: string) =>
-      mutation.mutate({ op, value, target }),
+      mutation.mutate({ op: "join", value: inviteCode(input) }, { onSuccess }),
+    run: (
+      op: Action,
+      value = "",
+      target?: string,
+      callbacks?: { onSuccess?: () => void; onError?: () => void },
+    ) => mutation.mutate({ op, value, target }, callbacks),
   };
 }

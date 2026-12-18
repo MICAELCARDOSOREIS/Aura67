@@ -34,7 +34,7 @@ export function Composer({
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <form
-      className="message-composer composer"
+      className="message-composer composer mx-4 mb-[max(22px,env(safe-area-inset-bottom))] flex flex-none items-center gap-[3px] rounded-[14px] border border-[#42444f] bg-[#2c2d35] py-[5px] pl-4 pr-1.5"
       onSubmit={(e) => {
         e.preventDefault();
         if (text.trim()) {
@@ -71,11 +71,12 @@ export function Composer({
           </Button>
         </>
       )}
-      <div className="composer-field">
+      <div className="composer-field flex min-w-0 flex-1 flex-col gap-0.5">
         <label className="sr-only" htmlFor={`message-${room}`}>
           Mensagem
         </label>
         <textarea
+          className="max-h-[min(30dvh,204px)] min-h-11 w-full resize-none bg-transparent py-2.5 text-base leading-6 text-ink placeholder:text-[#bfc2ca] focus-visible:outline-none"
           rows={1}
           onKeyDown={(e) => {
             if (
