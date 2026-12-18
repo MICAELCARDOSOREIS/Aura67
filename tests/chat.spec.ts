@@ -1,10 +1,15 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 test("sincroniza duas abas, isola canais e persiste no celular", async ({
   page,
   context,
 }) => {
   const second = await context.newPage();
   await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "aura67 — início" }),
+  ).toBeVisible();
   for (const tab of [page, second]) {
     await tab.goto("/");
     await expect(tab.getByText("Comece a conversa")).toBeVisible();
@@ -32,12 +37,43 @@ test("cria servidor e canal e recupera rascunho", async ({ page }) => {
   await page.getByRole("button", { name: "Criar", exact: true }).click();
   await page.getByPlaceholder("Nome do canal").fill("design");
   await page.getByRole("button", { name: "Adicionar", exact: true }).click();
-  await expect(page.getByPlaceholder("Mensagem em #design")).toBeAttached();
+  await expect(page.getByPlaceholder("Escreva em #design")).toBeAttached();
   await page.getByRole("button", { name: "Fechar" }).click();
-  await page.getByPlaceholder("Mensagem em #design").fill("rascunho");
+  await page.getByPlaceholder("Escreva em #design").fill("rascunho");
   await page.getByRole("button", { name: "geral" }).click();
   await page.getByRole("button", { name: "design" }).click();
-  await expect(page.getByPlaceholder("Mensagem em #design")).toHaveValue(
+  await expect(page.getByPlaceholder("Escreva em #design")).toHaveValue(
     "rascunho",
   );
+});
+
+test("mostra estado offline e reconcilia ao voltar", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await context.setOffline(true);
+  await expect(page.getByRole("status")).toContainText("Sem conexão");
+  await context.setOffline(false);
+  await expect(page.getByRole("status")).not.toBeVisible();
+});
+
+test("permite pular a navegação pelo teclado", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Pular para o conteúdo" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#conteudo-principal")).toBeVisible();
+});
+
+test("não encontra violações automatizadas WCAG no modo local", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(result.violations).toEqual([]);
 });

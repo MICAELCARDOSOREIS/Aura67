@@ -35,6 +35,25 @@ export const local = {
     const bus = new BroadcastChannel("aura1000");
     bus.postMessage(d.room);
     bus.close();
+    await new Promise<void>((resolve, reject) => {
+      const tx = conn.transaction("messages", "readwrite");
+      const store = tx.objectStore("messages");
+      const index = store.index("history");
+      const rows: IDBValidKey[] = [];
+      const req = index.openCursor(
+        IDBKeyRange.bound([d.room, ""], [d.room, "~"]),
+        "prev",
+      );
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        rows.push(cursor.primaryKey);
+        if (rows.length > 100) store.delete(cursor.primaryKey);
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
   },
   async list(room: string) {
     const conn = await open();

@@ -1,7 +1,8 @@
 "use client";
 import { Music } from "../src/presentation/Music";
 import { Call } from "../src/presentation/Call";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createCache } from "../src/presentation/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
 import { ArrowUp, LogOut, MessageCircle, HardDrive, Cloud } from "lucide-react";
@@ -16,29 +17,9 @@ const ideas = [
 ];
 function Landscape() {
   return (
-    <svg
-      className="art"
-      viewBox="0 0 800 240"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="l">
-          <stop stopColor="#6942ff" />
-          <stop offset=".6" stopColor="#ad7fff" />
-          <stop offset="1" stopColor="#ff78cb" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 42 }, (_, i) => (
-        <path
-          key={i}
-          d={`M-10 ${95 + i * 2} C180 ${-165 + 9 * i} 225 ${352 - i * 6} 416 ${116 + i} S625 ${-60 + i * 8} 820 ${96 + i * 2}`}
-          stroke="url(#l)"
-          strokeWidth="1.4"
-          fill="none"
-        />
-      ))}
-    </svg>
+    <div className="welcome-mark" aria-hidden="true">
+      <MessageCircle size={34} strokeWidth={1.6} />
+    </div>
   );
 }
 function Conversation({
@@ -69,14 +50,27 @@ function Conversation({
     }
   }, [last?.id, last]);
   return (
-    <section>
-      {user !== "local" && <Call room={room} />}
-      <Music user={user} room={room} />
+    <section className="conversation" aria-labelledby={`channel-${room}`}>
+      <div className="conversation-head">
+        <div className="channel-heading">
+          <span className="channel-mark" aria-hidden="true">
+            <MessageCircle size={18} />
+          </span>
+          <div>
+            <p className="eyebrow">Conversa</p>
+            <h1 id={`channel-${room}`}>{title}</h1>
+          </div>
+        </div>
+        <div className="conversation-actions">
+          {user !== "local" && <Call room={room} />}
+          <Music user={user} room={room} />
+        </div>
+      </div>
       <div
         ref={feed}
         className="feed"
         role="log"
-        aria-label="Mensagens"
+        aria-label={`Mensagens em ${title}`}
         aria-live="polite"
         aria-relevant="additions"
         onScroll={(event) => {
@@ -100,7 +94,7 @@ function Conversation({
             className="welcome"
           >
             <Landscape />
-            <h1>Comece a conversa</h1>
+            <h2>Comece a conversa</h2>
             <p>Envie a primeira mensagem em #{title}.</p>
             <div className="ideas">
               {ideas[
@@ -125,21 +119,27 @@ function Conversation({
           </motion.div>
         )}
         {query.data?.map((m) => (
-          <article key={m.id} className={m.author === user ? "message message-own" : "message"}>
-            <span className="avatar">
+          <article
+            key={m.id}
+            className={m.author === user ? "message message-own" : "message"}
+            data-own={m.author === user}
+          >
+            <span className="avatar" aria-hidden="true">
               {m.author === user ? "V" : m.author.slice(0, 2)}
             </span>
-            <div>
-              <strong>
-                {m.author === user ? nickname : m.author.slice(0, 8)}
-              </strong>{" "}
-              <time dateTime={m.created}>
-                {new Date(m.created).toLocaleString("pt-BR", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-              </time>
-              <div className="body">{m.body}</div>
+            <div className="message-content">
+              <div className="message-meta">
+                <strong className="message-author">
+                  {m.author === user ? nickname : m.author.slice(0, 8)}
+                </strong>
+                <time dateTime={m.created}>
+                  {new Date(m.created).toLocaleString("pt-BR", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </div>
+              <div className="body message-body">{m.body}</div>
             </div>
           </article>
         ))}
@@ -157,28 +157,43 @@ function Conversation({
           Novas mensagens ↓
         </Button>
       )}
-      {send.isPending && <p className="send-status" role="status">Enviando mensagem…</p>}
+      {send.isPaused ? (
+        <p className="send-state" role="status">
+          Aguardando conexão para enviar. Mantenha esta aba aberta.
+        </p>
+      ) : send.isPending ? (
+        <p className="send-status" role="status">
+          Enviando mensagem…
+        </p>
+      ) : null}
       {send.isError && (
-        <p role="alert">Envio não confirmado. Revise sua conexão e tente enviar novamente.</p>
+        <p className="send-state send-state--error" role="alert">
+          Envio não confirmado. Revise sua conexão e tente enviar novamente.
+        </p>
       )}
       <form
-        className="message-composer"
+        className="message-composer composer"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <MessageCircle aria-hidden size={21} />
-        <input
-          ref={input}
-          aria-label="Mensagem"
-          placeholder={"Mensagem em #" + title}
-          maxLength={2000}
-          readOnly={send.isPending}
-          value={text}
-          onChange={(e) => edit(e.target.value)}
-        />
-        <Button aria-label="Enviar mensagem" disabled={!text.trim() || send.isPending}>
+        <div className="composer-field">
+          <label htmlFor={`message-${room}`}>Mensagem</label>
+          <input
+            ref={input}
+            id={`message-${room}`}
+            placeholder={"Escreva em #" + title}
+            maxLength={2000}
+            readOnly={send.isPending}
+            value={text}
+            onChange={(e) => edit(e.target.value)}
+          />
+        </div>
+        <Button
+          aria-label="Enviar mensagem"
+          disabled={!text.trim() || send.isPending}
+        >
           <ArrowUp size={20} />
         </Button>
       </form>
@@ -188,99 +203,147 @@ function Conversation({
 function Home() {
   const { user, invalid, notice, login, logout, address, verify, reset } =
     useAccount();
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   return (
-    <main>
-      <header>
-        <img src="/marca.svg" alt="" width="36" height="36" />
-        <b>
-          aura<span>1000</span>
-        </b>
+    <main id="conteudo">
+      <a className="skip-link" href="#conteudo-principal">
+        Pular para o conteúdo
+      </a>
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="aura67 — início">
+          <img src="/marca.svg" alt="" width="36" height="36" />
+          <span className="brand-word">
+            aura<span>67</span>
+          </span>
+        </a>
         {user && (
-          <small>
+          <div className="account-status">
             {user === "local" ? (
               <>
-                <HardDrive size={16} />
-                Somente neste navegador
+                <HardDrive size={16} aria-hidden="true" />
+                <span>Somente neste navegador</span>
               </>
             ) : (
               <>
-                <Cloud size={16} />
-                Supabase
+                <Cloud size={16} aria-hidden="true" />
+                <span>Conectado à comunidade</span>
                 <Button variant="ghost" aria-label="Sair" onClick={logout}>
                   <LogOut size={18} />
                 </Button>
               </>
             )}
-          </small>
+          </div>
         )}
       </header>
-      {invalid ? (
-        <p>Configuração incompleta do Supabase.</p>
-      ) : user === undefined ? (
-        <p>Verificando sessão…</p>
-      ) : !user ? (
-        <div className="welcome">
-          <Landscape />
-          <h1>Entre ou crie sua conta</h1>
-          {address ? (
-            <form
-              key="otp"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void verify(String(new FormData(e.currentTarget).get("otp")));
-              }}
-            >
-              <input
-                name="otp"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                aria-label="Código"
-                placeholder="Código"
-                required
-              />
-              <Button>Entrar</Button>
-              <Button type="button" variant="ghost" onClick={reset}>
-                Voltar
-              </Button>
-            </form>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void login(String(new FormData(e.currentTarget).get("email")));
-              }}
-            >
-              <input
-                name="email"
-                type="email"
-                aria-label="E-mail"
-                placeholder="Seu e-mail"
-                required
-              />
-              <Button>Receber código</Button>
-            </form>
-          )}
-          <p role="status">{notice}</p>
-        </div>
-      ) : (
-        <Community key={user} user={user}>
-          {(room, title, nickname) => (
-            <Conversation
-              key={user + room}
-              user={user}
-              room={room}
-              title={title}
-              nickname={nickname}
-            />
-          )}
-        </Community>
+      {!online && (
+        <p className="connection-state" role="status">
+          Sem conexão. As mensagens locais continuam disponíveis; o envio remoto
+          será retomado ao reconectar.
+        </p>
       )}
+      <div id="conteudo-principal">
+        {invalid ? (
+          <div className="auth-panel">
+            <h1>Configuração incompleta</h1>
+            <p>Confira a configuração do Supabase para entrar.</p>
+          </div>
+        ) : user === undefined ? (
+          <div className="auth-panel" role="status">
+            <span className="status-dot" aria-hidden="true" />
+            Verificando sessão…
+          </div>
+        ) : !user ? (
+          <div className="welcome auth-panel">
+            <Landscape />
+            <p className="eyebrow">Seu espaço, do seu jeito</p>
+            <h1>Converse com sua comunidade</h1>
+            <p className="auth-description">
+              Entre para acompanhar conversas, música e os espaços que vocês
+              criaram.
+            </p>
+            {address ? (
+              <form
+                className="auth-form"
+                key="otp"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void verify(String(new FormData(e.currentTarget).get("otp")));
+                }}
+              >
+                <label htmlFor="otp">Código enviado para {address}</label>
+                <input
+                  id="otp"
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="Digite o código"
+                  required
+                />
+                <div className="auth-actions">
+                  <Button>Entrar</Button>
+                  <Button type="button" variant="ghost" onClick={reset}>
+                    Usar outro e-mail
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form
+                className="auth-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void login(
+                    String(new FormData(e.currentTarget).get("email")),
+                  );
+                }}
+              >
+                <label htmlFor="email">Seu e-mail</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="nome@exemplo.com"
+                  required
+                />
+                <Button>Receber código</Button>
+              </form>
+            )}
+            <p className="auth-notice" aria-live="polite">
+              {notice}
+            </p>
+          </div>
+        ) : (
+          <Community key={user} user={user}>
+            {(room, title, nickname) => (
+              <Conversation
+                key={user + room}
+                user={user}
+                room={room}
+                title={title}
+                nickname={nickname}
+              />
+            )}
+          </Community>
+        )}
+      </div>
     </main>
   );
 }
 export default function Page() {
-  const [cache] = useState(() => new QueryClient());
+  const [cache] = useState(() =>
+    createCache(!process.env.NEXT_PUBLIC_SUPABASE_URL),
+  );
   return (
     <QueryClientProvider client={cache}>
       <MotionConfig reducedMotion="user">

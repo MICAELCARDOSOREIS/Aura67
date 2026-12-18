@@ -16,8 +16,10 @@ export function Community({
   const { data } = vm.query;
   const online = user !== "local";
   function field(op: Action, label: string, target?: string) {
+    const id = "community-" + op;
     return (
       <form
+        className="community-form"
         onSubmit={(e) => {
           e.preventDefault();
           vm.run(
@@ -27,11 +29,12 @@ export function Community({
           );
         }}
       >
+        <label htmlFor={id}>{label}</label>
         <input
+          id={id}
           name="value"
           required
-          aria-label={label}
-          placeholder={label}
+          placeholder={"Digite " + label.toLocaleLowerCase("pt-BR")}
           maxLength={
             op === "create" ? 48 : ["join", "request"].includes(op) ? 36 : 32
           }
@@ -63,20 +66,25 @@ export function Community({
   return (
     <div className="community-shell">
       <aside className="toolbar" aria-label="Navegação da comunidade">
-        <div className="community-heading"><span>ESPAÇOS E CANAIS</span></div>
-        <select
-          aria-label="Servidor"
-          value={vm.space?.id ?? "dm"}
-          onChange={(e) => vm.pick(e.target.value)}
-        >
-          {data.spaces.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-          {online && <option value="dm">Privadas</option>}
-        </select>
-        <nav aria-label="Canais">
+        <div className="community-heading">
+          <span>ESPAÇOS E CANAIS</span>
+        </div>
+        <div className="server-picker">
+          <label htmlFor="active-space">Servidor</label>
+          <select
+            id="active-space"
+            value={vm.space?.id ?? "dm"}
+            onChange={(e) => vm.pick(e.target.value)}
+          >
+            {data.spaces.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+            {online && <option value="dm">Privadas</option>}
+          </select>
+        </div>
+        <nav className="channel-nav" aria-label="Canais">
           {vm.channels.map((c) => {
             const Icon =
               c.name === "jogos"
@@ -103,24 +111,34 @@ export function Community({
           onClick={() => modal.current?.showModal()}
         >
           <SlidersHorizontal size={19} />
+          <span>Comunidade</span>
           {vm.incoming.length || null}
         </Button>
       </aside>
-      <dialog ref={modal} aria-label="Gerenciar comunidade">
-        <div className="flex justify-between items-center">
-          <b>Comunidade</b>
+      <dialog
+        className="community-dialog"
+        ref={modal}
+        aria-labelledby="community-dialog-title"
+      >
+        <div className="dialog-heading">
+          <div>
+            <p className="eyebrow">Espaço compartilhado</p>
+            <h2 id="community-dialog-title">Gerenciar comunidade</h2>
+          </div>
           <Button variant="ghost" onClick={() => modal.current?.close()}>
             Fechar
           </Button>
         </div>
-        <p role="status">{vm.notice}</p>
-        <h2>Perfil · {vm.name(user)}</h2>
+        <p className="community-notice" role="status">
+          {vm.notice}
+        </p>
+        <h3>Seu perfil</h3>
         {field("profile", "Seu apelido")}
-        <h2>Servidores</h2>
+        <h3>Servidores</h3>
         {field("create", "Nome do servidor")}
         {vm.space?.owner_id === user && (
           <>
-            <h2>{vm.space.name} · Proprietário</h2>
+            <h3>{vm.space.name} · Proprietário</h3>
             {field("channel", "Nome do canal", vm.space.id)}
             {online && (
               <Button
@@ -136,12 +154,16 @@ export function Community({
         {online && (
           <>
             {field("join", "Código de convite")}
-            <h2>Amigos</h2>
-            <p>Seu ID · {user}</p>
+            <h3>Amigos</h3>
+            <p className="user-id">
+              Seu ID · <bdi>{user}</bdi>
+            </p>
             {field("request", "ID de um amigo")}
             {vm.incoming.map((c) => (
-              <div key={c.sender}>
-                {vm.name(c.sender)} · {c.sender}
+              <div className="friend-request" key={c.sender}>
+                <span>
+                  {vm.name(c.sender)} · <bdi>{c.sender}</bdi>
+                </span>
                 <Button
                   disabled={vm.busy}
                   onClick={() => vm.run("accept", "", c.sender)}
@@ -160,22 +182,28 @@ export function Community({
           </>
         )}
       </dialog>
-      <motion.div className="community-content" key={vm.active?.id ?? "empty"} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
-      {vm.active ? (
-        children(
-          vm.active.id,
-          vm.title(vm.active.id),
-          data.profiles.find((p) => p.user_id === user)?.nickname ?? "Você",
-        )
-      ) : (
-        <div className="welcome">
-          <h1>Seu espaço começa aqui</h1>
-          <p>Crie um servidor ou aceite um convite de amizade.</p>
-          <Button onClick={() => modal.current?.showModal()}>
-            Abrir comunidade
-          </Button>
-        </div>
-      )}
+      <motion.div
+        className="community-content"
+        key={vm.active?.id ?? "empty"}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.16 }}
+      >
+        {vm.active ? (
+          children(
+            vm.active.id,
+            vm.title(vm.active.id),
+            data.profiles.find((p) => p.user_id === user)?.nickname ?? "Você",
+          )
+        ) : (
+          <div className="welcome">
+            <h1>Seu espaço começa aqui</h1>
+            <p>Crie um servidor ou aceite um convite de amizade.</p>
+            <Button onClick={() => modal.current?.showModal()}>
+              Abrir comunidade
+            </Button>
+          </div>
+        )}
       </motion.div>
     </div>
   );

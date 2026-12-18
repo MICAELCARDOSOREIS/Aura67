@@ -46,16 +46,24 @@ export function Call({ room }: { room: string }) {
         Chamada
       </Button>
       <dialog
-        className="call"
-        aria-label="Chamada"
+        className="call-dialog"
+        aria-labelledby="call-dialog-title"
         ref={vm.dialog}
         onClose={vm.close}
       >
-        <Button variant="ghost" onClick={() => vm.dialog.current?.close()}>
-          Sair da chamada
-        </Button>
-        <p role="status">{vm.notice}</p>
-        <div ref={vm.mount} className="h-[65dvh]" />
+        <div className="call-dialog-head">
+          <div>
+            <p className="eyebrow">Conversa ao vivo</p>
+            <h2 id="call-dialog-title">Chamada</h2>
+          </div>
+          <Button variant="ghost" onClick={() => vm.dialog.current?.close()}>
+            Sair da chamada
+          </Button>
+        </div>
+        <p className="call-notice" role="status">
+          {vm.notice}
+        </p>
+        <div ref={vm.mount} className="call-stage" />
       </dialog>
     </>
   );

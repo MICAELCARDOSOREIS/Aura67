@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import {drafts} from "../infra/drafts";
+import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { chat, client, watch, invalid } from "../infra/container";
@@ -77,22 +78,9 @@ export function useAccount() {
 }
 export function useChat(user: string, room: Draft["room"]) {
   const cache = useQueryClient();
-  const key = "aura.draft." + user + "." + room;
-  const [text, edit] = useState(() => {
-    try {
-      return sessionStorage.getItem(key) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  function persist(value: string) {
-    try {
-      if (value) sessionStorage.setItem(key, value);
-      else sessionStorage.removeItem(key);
-    } catch {
-      /* Armazenamento desativado */
-    }
-  }
+  const draft = drafts(user, room);
+  const [text, edit] = useState(draft.read);
+  const sending = useRef(false);
   const [pending, setPending] = useState<Draft>();
   const query = useQuery({
     queryKey: [user, room],
@@ -107,19 +95,30 @@ export function useChat(user: string, room: Draft["room"]) {
       }),
     [room, user, cache],
   );
+  useEffect(() => {
+    if (user === "local") return;
+    const reconcile = () => {
+      if (navigator.onLine)
+        void cache.invalidateQueries({ queryKey: [user, room] });
+    };
+    window.addEventListener("online", reconcile);
+    return () => window.removeEventListener("online", reconcile);
+  }, [cache, room, user]);
   const send = useMutation({
     mutationFn: (d: Draft) => chat.send(d.room, d.body, d.id),
     retry: 1,
+    onSettled: () => { sending.current = false; },
     onSuccess: (_, d) => {
-      persist("");
+      draft.confirm(d.id);
       edit("");
       setPending(undefined);
       void cache.invalidateQueries({ queryKey: [user, d.room] });
     },
   });
   function submit() {
-    if (!text.trim() || send.isPending) return;
-    const d = pending ?? { id: crypto.randomUUID(), room, body: text };
+    if (!text.trim() || sending.current || send.isPending) return;
+    sending.current = true;
+    const d = pending ?? draft.prepare(text);
     setPending(d);
     send.mutate(d);
   }
@@ -128,7 +127,7 @@ export function useChat(user: string, room: Draft["room"]) {
     text,
     submit,
     edit: (value: string) => {
-      persist(value);
+      draft.edit(value);
       edit(value);
       setPending(undefined);
       send.reset();

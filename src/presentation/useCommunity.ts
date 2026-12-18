@@ -20,6 +20,14 @@ export function useCommunity(user: string) {
       }),
     [cache, user],
   );
+  useEffect(() => {
+    if (user === "local") return;
+    const reconcile = () =>
+      navigator.onLine &&
+      void cache.invalidateQueries({ queryKey: ["directory", user] });
+    window.addEventListener("online", reconcile);
+    return () => window.removeEventListener("online", reconcile);
+  }, [cache, user]);
   const data = query.data;
   const space =
     data?.spaces.find((s) => s.id === selected) ??

@@ -1,12 +1,12 @@
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:ring-2",
+  "app-button inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium disabled:opacity-50 disabled:pointer-events-none",
   {
     variants: {
       variant: {
-        default: "bg-violet-600 hover:bg-violet-500 text-white p-3",
-        ghost: "hover:bg-white/10 p-2",
+        default: "app-button--primary",
+        ghost: "app-button--ghost",
       },
     },
     defaultVariants: { variant: "default" },

@@ -1,5 +1,5 @@
 {
-  "name": "aura1000",
+  "name": "aura67",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -8,9 +8,10 @@
     "test": "vitest run src",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "test:load": "k6 run tests/carga.js",
     "db:check": "node scripts/database.mjs",
     "db:apply": "node scripts/database.mjs --apply",
-    "postbuild": "node scripts/check-public.mjs",
+    "postbuild": "node scripts/build-offline.mjs && node scripts/check-public.mjs",
     "calls:prepare": "node scripts/sdk.mjs"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "1.62.1",
     "@tailwindcss/postcss": "4.3.5",

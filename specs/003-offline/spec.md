@@ -1,0 +1,2 @@
+# Operação offline
+Conforme work/active/aura1000.md e docs/adr/0002-chat.md, preservar exportação estática e isolar os dados do navegador. Após primeira carga completa, a interface deve reabrir sem conexão. No modo local, mensagens e canais devem funcionar sem rede. No modo conectado, preservar a chave de reenvio na mesma aba até confirmação ou edição. Nunca guardar respostas de APIs ou conteúdo de conversas no cache do service worker. A saída da conta limpa os rascunhos. Não há envio em segundo plano após fechar a aba.

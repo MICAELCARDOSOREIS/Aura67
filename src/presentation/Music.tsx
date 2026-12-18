@@ -56,21 +56,24 @@ function useMusic(room: string, user: string) {
     skip: () => mutate(revision),
     videos,
     unavailable: query.isError,
+    loading: query.isPending,
   };
 }
 function Queue({ room, user }: { room: string; user: string }) {
   const m = useMusic(room, user);
   return (
-    <div className="queue">
+    <div className="queue" id={`music-queue-${room}`}>
       <form
+        className="queue-form"
         onSubmit={(e) => {
           e.preventDefault();
           m.add();
         }}
       >
+        <label htmlFor={`youtube-link-${room}`}>Link do YouTube</label>
         <input
-          aria-label="Link do YouTube"
-          placeholder="Link do YouTube"
+          id={`youtube-link-${room}`}
+          placeholder="Cole um link de vídeo"
           type="url"
           required
           readOnly={m.isPending}
@@ -101,6 +104,16 @@ function Queue({ room, user }: { room: string; user: string }) {
           </ol>
         </>
       )}
+      {m.loading && (
+        <p className="queue-empty" role="status">
+          Carregando fila…
+        </p>
+      )}
+      {m.videos.length === 0 && !m.unavailable && !m.loading && (
+        <p className="queue-empty">
+          A fila está vazia. Adicione um vídeo para começar.
+        </p>
+      )}
     </div>
   );
 }
@@ -108,7 +121,14 @@ export function Music(props: { room: string; user: string }) {
   const [open, set] = useState(false);
   return (
     <div className="music">
-      <Button variant="ghost" aria-expanded={open} onClick={() => set(!open)}>
+      <Button
+        className="music-toggle"
+        variant="ghost"
+        aria-expanded={open}
+        aria-label={open ? "Fechar fila de música" : "Abrir fila de música"}
+        aria-controls={open ? `music-queue-${props.room}` : undefined}
+        onClick={() => set(!open)}
+      >
         <Music2 size={16} />
         {open ? "Fechar fila" : "Fila de música"}
       </Button>

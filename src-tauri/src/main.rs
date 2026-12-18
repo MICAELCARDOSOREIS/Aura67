@@ -3,5 +3,5 @@
 fn main() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
-        .expect("Falha ao iniciar o aura1000");
+        .expect("Falha ao iniciar o aura67");
 }

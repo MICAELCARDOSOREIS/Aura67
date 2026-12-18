@@ -100,6 +100,19 @@ create publication supabase_realtime;`);
       (await db.query("select revision,cardinality(videos) as size from music"))
         .rows,
     ).toEqual([{ revision: 1, size: 1 }]);
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/migrations/202612170004_retention.sql", "utf8"),
+    );
+    await as(a);
+    await db.exec(
+      `insert into messages(id,room,body)
+       select gen_random_uuid(),'geral',generate_series(1,101)::text`,
+    );
+    expect(
+      (await db.query("select count(*)::int as size from messages where room='geral'"))
+        .rows,
+    ).toEqual([{ size: 100 }]);
     await as(c);
     expect((await db.query("select * from music")).rows).toEqual([]);
   } finally {
