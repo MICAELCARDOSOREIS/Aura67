@@ -11,22 +11,19 @@ import {
   MicOff,
   MonitorOff,
   PhoneOff,
-  Square,
   VideoOff,
   Info,
   LoaderCircle,
 } from "lucide-react";
 import { Button } from "./button";
 import { useCall } from "./useCall";
-import {
-  screenShareStatusText,
-  type StreamQuality,
-  type StreamSettings,
+import type {
+  StreamQuality,
+  StreamSettings,
 } from "../infra/directCall";
 import type { ShareMode } from "../domain/call";
 import { createPortal } from "react-dom";
 import { AudienceBroadcast } from "./AudienceBroadcast";
-import { ConnectionQuality } from "./ConnectionQuality";
 export function Call({
   room,
   user,
@@ -105,7 +102,7 @@ export function Call({
           </Button>
         </div>
       )}
-      <div hidden={minimized} aria-hidden={minimized} inert={minimized}>
+      <div className={minimized ? "call-body hidden" : "call-body flex h-full min-h-0 flex-col"} hidden={minimized} aria-hidden={minimized} inert={minimized}>
       {sidebar &&
         vm.ready &&
         createPortal(
@@ -129,20 +126,25 @@ export function Call({
           sidebar,
         )}
       <div
-        className={`call-player ${vm.active ? "flex h-full w-full flex-col gap-1.5 overflow-auto bg-[#08090c] px-3 py-2" : "mx-auto w-full max-w-[960px] px-4 pb-3 pt-2.5"}`}
+        className={`call-player ${vm.active ? "flex min-h-0 w-full flex-1 flex-col gap-1.5 overflow-auto bg-[#08090c] px-3 py-2" : "mx-auto w-full max-w-[960px] px-4 pb-3 pt-2.5"}`}
+        data-live={sharingScreen || Boolean(vm.liveParticipant)}
+        data-audience={vm.audience}
         ref={player}
       >
-        <div className={`call-dialog-head flex flex-wrap items-center justify-between gap-4 ${vm.active ? "gap-1.5 border-0 p-0" : "border-b border-line pb-2"}`}>
-          <div>
-            <p className="eyebrow m-0 text-xs font-medium text-quiet">Conversa ao vivo</p>
-            <h2 className="m-0 mt-0.5 text-lg font-bold tracking-tight sm:text-xl" id="call-dialog-title">
-              {vm.title} · {title}
+        <div className={`call-dialog-head flex flex-none flex-wrap items-center justify-between ${vm.active ? "gap-1.5 border-0 p-0" : "gap-4 border-b border-line pb-2"}`}>
+          <div className="min-w-0">
+            {!vm.active && (
+              <p className="eyebrow m-0 text-xs font-medium text-quiet">Conversa ao vivo</p>
+            )}
+            <h2 className={`m-0 truncate font-bold tracking-tight ${vm.active ? "text-base" : "mt-0.5 text-lg sm:text-xl"}`} id="call-dialog-title">
+              {vm.active ? title : `${vm.title} · ${title}`}
             </h2>
           </div>
           <div className="conversation-actions">
             {vm.active && document.fullscreenEnabled && (
               <Button
                 variant="ghost"
+                className="min-h-12 min-w-12"
                 title={full ? "Sair da tela cheia" : "Tela cheia"}
                 aria-label={full ? "Sair da tela cheia" : "Tela cheia"}
                 onClick={() =>
@@ -183,17 +185,16 @@ export function Call({
         <AudienceBroadcast
           room={room}
           user={user}
-          title={title}
           nickname={nickname}
           active={vm.active}
           sharing={sharingScreen}
-          facecam={vm.facecam}
+          peerName={sharingScreen ? undefined : vm.liveParticipant?.name}
+          game={vm.game}
           audience={vm.audience}
           viewers={vm.viewers}
           direct={vm.direct}
           connectionLevel={vm.media.connectionLevel}
           connectionReason={vm.media.connectionReason}
-          networkWarning={vm.media.networkWarning}
           onGoLive={() => {
             vm.goLive("game");
             onActiveChange(true);
@@ -258,7 +259,7 @@ export function Call({
                 Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. No modo direto, até quatro pessoas publicam mídia e a audiência da live assiste somente-recepção, sem ocupar essas vagas; a conexão pode revelar seu endereço IP.
               </p>
             </div>
-            <Button autoFocus className="join-call min-h-11 w-full justify-center rounded-xl text-[15px] font-semibold" onClick={() => {
+            <Button autoFocus className="join-call min-h-12 w-full justify-center rounded-xl text-[15px] font-semibold" onClick={() => {
               vm.enter();
               onActiveChange(true);
             }}>
@@ -266,13 +267,190 @@ export function Call({
             </Button>
           </div>
         )}
+        {vm.ready && vm.consent.phase === "awaiting_consent" && (
+          <div
+            className="consent-banner flex flex-none flex-wrap items-center gap-3 rounded-xl border border-accent p-4"
+            role="alertdialog"
+            aria-labelledby="screen-consent-title"
+          >
+            <h3 id="screen-consent-title">
+              {vm.game
+                ? "Transmitir jogo ao vivo"
+                : "Confirmar compartilhamento de tela"}
+            </h3>
+            <p>
+              {vm.game && "Escolha a janela do jogo no navegador. "}
+              {vm.game
+                ? "Se disponível, marque a opção de áudio no seletor. Outros sons do sistema podem ser ouvidos. "
+                : vm.direct && "O áudio do sistema não será transmitido. "}
+              {vm.media.video
+                ? "Sua câmera continuará ligada sobre a tela (facecam); você pode desligá-la a qualquer momento sem parar o compartilhamento. "
+                : "Você pode ligar a câmera durante o compartilhamento para aparecer sobre a tela (facecam). "}
+              A tela ou janela escolhida ficará visível para todos os
+              participantes deste canal até você parar o compartilhamento ou
+              sair da chamada.
+            </p>
+            <div className="auth-actions">
+              <Button
+                className="min-h-12"
+                disabled={vm.busy}
+                onClick={() => void vm.confirmScreenShare()}
+              >
+                {vm.game
+                  ? "Escolher jogo e transmitir"
+                  : "Confirmar e compartilhar"}
+              </Button>
+              <Button
+                className="min-h-12"
+                disabled={vm.busy}
+                variant="ghost"
+                onClick={vm.cancelScreenShare}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
+        <p
+          className="call-notice m-0 flex-none text-sm"
+          role="status"
+          hidden={!vm.ready || (!fullError && !vm.notice && !vm.media.error)}
+        >
+          {fullError
+            ? "Tela cheia indisponível neste navegador."
+            : vm.notice || vm.media.error}
+        </p>
+        <div
+          hidden={!vm.active}
+          data-empty={noVideo}
+          className="call-stage flex min-h-0 flex-1 items-center justify-center rounded-2xl border-0 bg-black p-2 sm:p-3"
+          data-live={sharingScreen || Boolean(vm.liveParticipant)}
+          role="region"
+          aria-label="Palco da chamada"
+          aria-busy={!vm.ready && !vm.connectError}
+        >
+          {noVideo && (
+            <div className="call-stage-empty grid max-h-full justify-items-center gap-3 overflow-auto rounded-2xl bg-[#17181e] px-7 py-5 text-center">
+              {[{ id: "self", name: nickname }, ...(vm.media.participants ?? [])].map((participant) => (
+                <div className="grid justify-items-center gap-1" key={participant.id}>
+                  <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
+                    {Array.from(participant.name)[0]?.toUpperCase()}
+                  </span>
+                  <strong>{participant.name}</strong>
+                  <span className="text-sm text-muted">
+                    {vm.notice.includes("Câmera bloqueada") && participant.id === "self" ? "Câmera bloqueada pelo navegador" : "Câmera desligada"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {vm.active && !vm.ready && (
+            <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#17181e] px-6 py-8 text-center shadow-xl">
+              <span className="grid size-14 place-items-center rounded-2xl bg-[#343650] text-[#c5caff]">
+                {vm.connectError ? (
+                  <VideoOff size={25} aria-hidden="true" />
+                ) : (
+                  <LoaderCircle className="animate-spin motion-reduce:animate-none" size={25} aria-hidden="true" />
+                )}
+              </span>
+              <div>
+                <h3 className="m-0 text-lg font-semibold text-ink">
+                  {vm.connectError ? "Não foi possível conectar" : "Entrando na chamada"}
+                </h3>
+                <p
+                  className={`mb-0 mt-2 text-sm leading-5 ${vm.connectError ? "text-danger" : "text-muted"}`}
+                  role={vm.connectError ? "alert" : "status"}
+                  aria-live={vm.connectError ? "assertive" : "polite"}
+                >
+                  {vm.connectError
+                    ? vm.notice
+                    : "Estamos preparando a sala. Seus controles de áudio e vídeo estarão disponíveis assim que conectar."}
+                </p>
+              </div>
+              {vm.connectError && (
+                <Button
+                  type="button"
+                  className="min-h-12 px-5"
+                  onClick={vm.retry}
+                >
+                  Tentar novamente
+                </Button>
+              )}
+            </div>
+          )}
+          {/* O SDK controla somente este host vazio; o estado React fica como irmão. */}
+          <div
+            ref={vm.mount}
+            className={vm.ready && !noVideo ? "call-mount grid min-h-0 min-w-0 w-full flex-1 self-stretch" : "call-mount hidden"}
+            hidden={!vm.ready || noVideo}
+          />
+          {vm.ready && !vm.direct && (
+            <p
+              className="sr-only"
+              role="status"
+              aria-live="polite"
+            >
+              {vm.facecam
+                ? "Tela e câmera ligadas ao mesmo tempo: sua câmera aparece junto da tela compartilhada."
+                : vm.media.video
+                  ? "Câmera ligada."
+                  : "Câmera desligada. Use o botão de câmera na barra da chamada para transmitir."}
+            </p>
+          )}
+        </div>
+        {vm.canSetStreamSettings && !vm.audience && vm.consent.phase === "sharing" && (
+          <details className="quality-menu flex-none">
+            <summary className="quality-summary flex min-h-12 cursor-pointer items-center px-2">
+              {vm.media.quality} · {vm.media.fps} FPS
+            </summary>
+            <div className="stream-settings">
+              <label>
+                Qualidade
+                <select
+                  aria-label="Qualidade da transmissão"
+                  disabled={vm.busy}
+                  value={vm.media.quality}
+                  onChange={(event) =>
+                    void vm.setStreamSettings({
+                      quality: event.target.value as StreamQuality,
+                      fps: vm.media.fps,
+                    })
+                  }
+                >
+                  <option value="480p">480p · econômica</option>
+                  <option value="720p">720p · recomendada</option>
+                  <option value="1080p">1080p · alta</option>
+                </select>
+              </label>
+              <label>
+                FPS
+                <select
+                  aria-label="FPS da transmissão"
+                  disabled={vm.busy}
+                  value={vm.media.fps}
+                  onChange={(event) =>
+                    void vm.setStreamSettings({
+                      quality: vm.media.quality,
+                      fps: Number(event.target.value) as StreamSettings["fps"],
+                    })
+                  }
+                >
+                  <option value={15}>15 FPS</option>
+                  <option value={30}>30 FPS</option>
+                  <option value={60}>60 FPS</option>
+                </select>
+              </label>
+              <small>Limites máximos; navegador e rede podem reduzir.</small>
+            </div>
+          </details>
+        )}
         {vm.ready && (
           <div
-            className="call-controls flex flex-col items-center gap-2 py-2"
+            className="call-controls flex flex-none flex-col items-center gap-1.5 pb-1 pt-1.5"
             role="group"
             aria-label="Controles da chamada"
           >
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="call-controls-bar flex flex-wrap items-center justify-center gap-2">
               {!vm.audience && (
                 <>
                   <Button
@@ -356,16 +534,6 @@ export function Call({
                       {vm.media.audio ? "ligado" : "desligado"}
                     </span>
                   </Button>
-                  {sharingScreen && (
-                    <Button
-                      className="stop-live min-h-12 min-w-12 px-4"
-                      aria-label="Encerrar live e parar de compartilhar a tela"
-                      onClick={() => void vm.stopScreenShare()}
-                    >
-                      <Square size={16} aria-hidden="true" />
-                      Encerrar live
-                    </Button>
-                  )}
                 </>
               )}
               <Button
@@ -380,17 +548,21 @@ export function Call({
               </Button>
             </div>
             {!vm.audience && sharingScreen && (
-              <p className="m-0 text-center text-xs text-muted" role="status">
+              <p className="call-controls-hint m-0 text-center text-xs text-muted" role="status">
                 {vm.facecam
-                  ? "Sua câmera está sobre a tela. Arraste o vídeo pequeno para mover ou toque nele para alternar o canto."
-                  : "Ligue a câmera para aparecer sobre a tela (facecam), sem parar o compartilhamento."}
+                  ? "Sua câmera está sobre a tela: arraste o vídeo pequeno para mover ou toque nele para alternar o canto."
+                  : "Ligue a câmera para aparecer sobre a tela (facecam)."}
+                {vm.direct &&
+                  (vm.media.gameAudio
+                    ? " Áudio do jogo ativo."
+                    : " Sem áudio do sistema.")}
               </p>
             )}
-            <span className="text-center text-sm text-muted">
+            <span className="call-controls-status text-center text-sm text-muted">
               {vm.audience
                 ? "Você está assistindo: seu microfone e sua câmera ficam desligados."
                 : vm.media.peers
-                  ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala${vm.viewers ? ` · ${vm.viewers} assistindo` : ""}`
+                  ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala`
                   : "Aguardando participantes"}
               {!vm.audience &&
                 vm.media.peers > 0 &&
@@ -402,235 +574,13 @@ export function Call({
                       : "Conectando…"
                 }`}
             </span>
-            {vm.media.connectionLevel && (
-              <ConnectionQuality
-                compact
-                level={vm.media.connectionLevel}
-                reason={vm.media.connectionReason}
-              />
-            )}
             {vm.media.networkWarning && (
-              <span className="text-center text-xs text-muted" role="status">
+              <span className="call-controls-warning text-center text-xs text-muted" role="status">
                 {vm.media.networkWarning}
               </span>
             )}
           </div>
         )}
-        {vm.canSetStreamSettings && !vm.audience && vm.consent.phase === "sharing" && (
-          <details className="quality-menu">
-            <summary>
-              {vm.media.quality} · {vm.media.fps} FPS
-            </summary>
-            <div className="stream-settings">
-              <label>
-                Qualidade
-                <select
-                  aria-label="Qualidade da transmissão"
-                  disabled={vm.busy}
-                  value={vm.media.quality}
-                  onChange={(event) =>
-                    void vm.setStreamSettings({
-                      quality: event.target.value as StreamQuality,
-                      fps: vm.media.fps,
-                    })
-                  }
-                >
-                  <option value="480p">480p · econômica</option>
-                  <option value="720p">720p · recomendada</option>
-                  <option value="1080p">1080p · alta</option>
-                </select>
-              </label>
-              <label>
-                FPS
-                <select
-                  aria-label="FPS da transmissão"
-                  disabled={vm.busy}
-                  value={vm.media.fps}
-                  onChange={(event) =>
-                    void vm.setStreamSettings({
-                      quality: vm.media.quality,
-                      fps: Number(event.target.value) as StreamSettings["fps"],
-                    })
-                  }
-                >
-                  <option value={15}>15 FPS</option>
-                  <option value={30}>30 FPS</option>
-                  <option value={60}>60 FPS</option>
-                </select>
-              </label>
-              <small>Limites máximos; navegador e rede podem reduzir.</small>
-            </div>
-          </details>
-        )}
-        {vm.ready && vm.consent.phase === "awaiting_consent" && (
-          <div
-            className="consent-banner mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent p-4"
-            role="alertdialog"
-            aria-labelledby="screen-consent-title"
-          >
-            <h3 id="screen-consent-title">
-              {vm.game
-                ? "Transmitir jogo ao vivo"
-                : "Confirmar compartilhamento de tela"}
-            </h3>
-            <p>
-              {vm.game && "Escolha a janela do jogo no navegador. "}
-              {vm.game
-                ? "Se disponível, marque a opção de áudio no seletor. Outros sons do sistema podem ser ouvidos. "
-                : vm.direct && "O áudio do sistema não será transmitido. "}
-              {vm.media.video
-                ? "Sua câmera continuará ligada sobre a tela (facecam); você pode desligá-la a qualquer momento sem parar o compartilhamento. "
-                : "Você pode ligar a câmera durante o compartilhamento para aparecer sobre a tela (facecam). "}
-              A tela ou janela escolhida ficará visível para todos os
-              participantes deste canal até você parar o compartilhamento ou
-              sair da chamada.
-            </p>
-            <div className="auth-actions">
-              <Button
-                disabled={vm.busy}
-                onClick={() => void vm.confirmScreenShare()}
-              >
-                {vm.game
-                  ? "Escolher jogo e transmitir"
-                  : "Confirmar e compartilhar"}
-              </Button>
-              <Button
-                disabled={vm.busy}
-                variant="ghost"
-                onClick={vm.cancelScreenShare}
-              >
-                Cancelar
-              </Button>
-            </div>
-          </div>
-        )}
-        {(sharingScreen || vm.liveParticipant) && (
-          <section className="live-status my-3 flex items-start gap-3 rounded-xl p-3" aria-live="polite">
-            <span className="live-status-dot" aria-hidden="true" />
-            <div>
-              <strong>
-                {screenShareStatusText({
-                  self: sharingScreen,
-                  name: vm.liveParticipant?.name,
-                  game: vm.game && sharingScreen,
-                  facecam: sharingScreen
-                    ? vm.facecam
-                    : Boolean(vm.liveParticipant?.video),
-                })}
-              </strong>
-              <p>
-                {sharingScreen
-                  ? `Ao vivo para os participantes deste canal${vm.viewers ? ` · ${vm.viewers} ${vm.viewers === 1 ? "pessoa assistindo" : "pessoas assistindo"}` : ""}. ${
-                      vm.facecam
-                        ? "Arraste sua câmera sobre a tela para mover."
-                        : "Ligue a câmera para aparecer sobre a tela."
-                    } ${
-                      vm.direct
-                        ? vm.media.gameAudio
-                          ? "Áudio do jogo ativo."
-                          : "Sem áudio do sistema."
-                        : ""
-                    }`
-                  : vm.audience
-                    ? "Você está assistindo. Seu microfone e sua câmera ficam desligados."
-                    : vm.liveParticipant?.video
-                      ? "A câmera de quem compartilha aparece sobre a tela; arraste o vídeo pequeno para mover."
-                      : "A tela compartilhada aparece em destaque."}
-              </p>
-            </div>
-            {vm.media.connection !== "connected" && vm.media.peers > 0 && (
-              <span className="live-connection">
-                {vm.media.connection === "reconnecting"
-                  ? "Reconectando…"
-                  : "Conectando…"}
-              </span>
-            )}
-          </section>
-        )}
-        <p
-          className="call-notice"
-          role="status"
-          hidden={!vm.ready || (!fullError && !vm.notice && !vm.media.error)}
-        >
-          {fullError
-            ? "Tela cheia indisponível neste navegador."
-            : vm.notice || vm.media.error}
-        </p>
-        <div
-          hidden={!vm.active}
-          data-empty={noVideo}
-          className={`call-stage flex ${noVideo ? "min-h-[180px] flex-none" : "min-h-[min(48dvh,420px)] flex-1 sm:min-h-[min(58dvh,520px)]"} items-center justify-center rounded-2xl border-0 bg-black p-4`}
-          aria-busy={!vm.ready && !vm.connectError}
-        >
-          {noVideo && (
-            <div className="grid justify-items-center gap-3 rounded-2xl bg-[#17181e] px-7 py-5 text-center">
-              {[{ id: "self", name: nickname }, ...(vm.media.participants ?? [])].map((participant) => (
-                <div className="grid justify-items-center gap-1" key={participant.id}>
-                  <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
-                    {Array.from(participant.name)[0]?.toUpperCase()}
-                  </span>
-                  <strong>{participant.name}</strong>
-                  <span className="text-sm text-muted">
-                    {vm.notice.includes("Câmera bloqueada") && participant.id === "self" ? "Câmera bloqueada pelo navegador" : "Câmera desligada"}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {vm.active && !vm.ready && (
-            <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#17181e] px-6 py-8 text-center shadow-xl">
-              <span className="grid size-14 place-items-center rounded-2xl bg-[#343650] text-[#c5caff]">
-                {vm.connectError ? (
-                  <VideoOff size={25} aria-hidden="true" />
-                ) : (
-                  <LoaderCircle className="animate-spin motion-reduce:animate-none" size={25} aria-hidden="true" />
-                )}
-              </span>
-              <div>
-                <h3 className="m-0 text-lg font-semibold text-ink">
-                  {vm.connectError ? "Não foi possível conectar" : "Entrando na chamada"}
-                </h3>
-                <p
-                  className={`mb-0 mt-2 text-sm leading-5 ${vm.connectError ? "text-danger" : "text-muted"}`}
-                  role={vm.connectError ? "alert" : "status"}
-                  aria-live={vm.connectError ? "assertive" : "polite"}
-                >
-                  {vm.connectError
-                    ? vm.notice
-                    : "Estamos preparando a sala. Seus controles de áudio e vídeo estarão disponíveis assim que conectar."}
-                </p>
-              </div>
-              {vm.connectError && (
-                <Button
-                  type="button"
-                  className="min-h-10 px-5"
-                  onClick={vm.retry}
-                >
-                  Tentar novamente
-                </Button>
-              )}
-            </div>
-          )}
-          {/* O SDK controla somente este host vazio; o estado React fica como irmão. */}
-          <div
-            ref={vm.mount}
-            className={vm.ready && !noVideo ? "grid min-h-0 w-full flex-1 self-stretch" : "hidden"}
-            hidden={!vm.ready || noVideo}
-          />
-          {vm.ready && !vm.direct && (
-            <p
-              className="m-0 px-2 pb-2 text-center text-xs text-muted"
-              role="status"
-              aria-live="polite"
-            >
-              {vm.facecam
-                ? "Tela e câmera ligadas ao mesmo tempo: sua câmera aparece junto da tela compartilhada."
-                : vm.media.video
-                  ? "Câmera ligada."
-                  : "Câmera desligada. Use o botão de câmera na barra da chamada para transmitir."}
-            </p>
-          )}
-        </div>
       </div>
       </div>
     </section>

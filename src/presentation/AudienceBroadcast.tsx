@@ -25,17 +25,16 @@ import {
 export function AudienceBroadcast({
   room,
   user,
-  title,
   nickname,
   active,
   sharing,
-  facecam = false,
+  peerName,
+  game = false,
   audience,
   viewers,
   direct,
   connectionLevel,
   connectionReason,
-  networkWarning,
   onGoLive,
   onWatch,
   onStopLive,
@@ -43,18 +42,18 @@ export function AudienceBroadcast({
 }: {
   room: string;
   user?: string;
-  title: string;
   nickname: string;
   active: boolean;
   sharing: boolean;
-  /** Tela + câmera ao mesmo tempo (facecam sobre a tela). */
-  facecam?: boolean;
+  /** Participante da chamada compartilhando a tela (sem anúncio de live). */
+  peerName?: string;
+  /** Compartilhamento próprio é transmissão de jogo. */
+  game?: boolean;
   audience: boolean;
   viewers: number;
   direct: boolean;
   connectionLevel?: ConnectionQualityLevel;
   connectionReason?: string;
-  networkWarning?: string;
   onGoLive: () => void;
   onWatch: () => void;
   onStopLive: () => void;
@@ -138,104 +137,96 @@ export function AudienceBroadcast({
   }, [broadcast?.started_at]);
 
   if (!liveAvailable || !actor) return null;
-  const hostName = mine ? "Você" : (broadcast?.host_name ?? "Alguém do canal");
+  const hostName = mine ? "Você" : (broadcast?.host_name ?? peerName ?? "Alguém do canal");
   const duration = broadcast ? formatLiveDuration(broadcast.started_at, now) : "";
+  // Banner único e compacto da live: badge, quem compartilha, duração,
+  // audiência, conexão e Encerrar live. Dicas de facecam/áudio ficam numa
+  // linha junto aos controles da chamada, sem repetir o título aqui.
+  const live = Boolean(broadcast || sharing || peerName);
+  const heading = live
+    ? `${sharing || mine ? "Você" : hostName} está ${
+        game && sharing ? "transmitindo o jogo" : "compartilhando a tela"
+      }`
+    : "Live do canal";
+  const hint =
+    broadcast && mine && !sharing
+      ? "Esta live foi anunciada em outra janela. Encerre pela janela que está transmitindo."
+      : !active && broadcast && !mine
+        ? "Assista sem publicar áudio ou vídeo e sem ocupar vaga de participante."
+        : !live
+          ? direct
+            ? `Transmita pela chamada do canal, sem custo. Audiência de até ${MESH_AUDIENCE_LIMIT} espectadores no modo direto.`
+            : "Transmita pela chamada do canal, sem custo por espectador."
+          : "";
 
   return (
     <section
-      className="mb-3 rounded-xl border border-line bg-surface-raised p-3"
+      className="live-banner mb-2 flex flex-none flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface-raised px-3 py-2"
       aria-label="Live do canal"
+      data-live={live}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Radio
-            className={broadcast ? "flex-none text-[#ff6b6b]" : "flex-none text-[#c5caff]"}
-            size={18}
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <h3 className="m-0 flex flex-wrap items-center gap-2 text-sm font-semibold">
-              {broadcast ? (
-                <>
-                  <span className="rounded bg-[#b02a30] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                    Ao vivo
-                  </span>
-                  {mine
-                    ? `Você está compartilhando sua tela em ${title}`
-                    : `${hostName} está compartilhando a tela em ${title}`}
-                  {duration && (
-                    <span className="font-normal text-muted" aria-label={`há ${duration}`}>
-                      · {duration}
-                    </span>
-                  )}
-                </>
-              ) : (
-                "Live do canal"
-              )}
-            </h3>
-            <p className="m-0 text-xs text-muted" role="status">
-              {sharing
-                ? `${facecam ? "Sua câmera aparece sobre a tela. " : "Ligue a câmera para aparecer sobre a tela. "}${
-                    viewers > 0
-                      ? `${viewers} ${viewers === 1 ? "pessoa assistindo" : "pessoas assistindo"} agora.`
-                      : "Você está ao vivo. Quem entrar assiste sem ocupar vaga da chamada."
-                  }`
-                : audience
-                  ? "Você está assistindo. Seu microfone e sua câmera ficam desligados."
-                  : broadcast
-                    ? "Assista sem publicar áudio ou vídeo e sem ocupar vaga de participante."
-                    : direct
-                      ? `Transmita pela chamada do canal, sem custo. Audiência de até ${MESH_AUDIENCE_LIMIT} espectadores no modo direto.`
-                      : "Transmita pela chamada do canal, sem custo por espectador."}
+      <div className="live-banner-main flex min-w-0 flex-1 items-center gap-2">
+        <Radio
+          className={live ? "flex-none text-[#ff6b6b]" : "flex-none text-[#c5caff]"}
+          size={18}
+          aria-hidden="true"
+        />
+        <div className="min-w-0">
+          <h3 className="live-banner-title m-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold">
+            {live && (
+              <span className="live-badge rounded bg-[#b02a30] px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                Ao vivo
+              </span>
+            )}
+            <span className="min-w-0 truncate">{heading}</span>
+            {live && duration && (
+              <span className="font-normal text-muted" aria-label={`há ${duration}`}>
+                · {duration}
+              </span>
+            )}
+          </h3>
+          {hint && (
+            <p className="live-banner-hint m-0 text-xs text-muted" role="status">
+              {hint}
             </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {active && connectionLevel && (
-            <ConnectionQuality compact level={connectionLevel} reason={connectionReason} />
-          )}
-          {sharing && viewers > 0 && (
-            <span className="inline-flex items-center gap-1 text-sm text-muted" aria-label={`${viewers} assistindo`}>
-              <Users size={16} aria-hidden="true" /> {viewers}
-            </span>
-          )}
-          {!active && !broadcast && (
-            <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onGoLive}>
-              <Video size={17} aria-hidden="true" />
-              Entrar ao vivo
-            </Button>
-          )}
-          {!active && broadcast && !mine && (
-            <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onWatch}>
-              <Eye size={17} aria-hidden="true" />
-              Assistir ao vivo
-            </Button>
-          )}
-          {sharing && (
-            <Button type="button" className="stop-live min-h-12 min-w-12 px-4" aria-label="Encerrar live e parar de compartilhar a tela" onClick={onStopLive}>
-              <Square size={15} aria-hidden="true" />
-              Encerrar live
-            </Button>
-          )}
-          {audience && active && (
-            <Button type="button" variant="ghost" className="min-h-12 min-w-12 px-4" aria-label="Sair da audiência" onClick={onLeaveAudience}>
-              Sair da audiência
-            </Button>
           )}
         </div>
       </div>
-      {broadcast && mine && !sharing && (
-        <p className="mb-0 mt-2 text-xs text-muted">
-          Esta live foi anunciada em outra janela. Encerre pela janela que está transmitindo.
-        </p>
-      )}
-      {active && networkWarning && (
-        <p className="mb-0 mt-2 text-xs text-muted" role="status">
-          {networkWarning}
-        </p>
-      )}
+      <div className="live-banner-actions flex flex-wrap items-center gap-2">
+        {active && connectionLevel && (
+          <ConnectionQuality compact level={connectionLevel} reason={connectionReason} />
+        )}
+        {live && viewers > 0 && (
+          <span className="inline-flex items-center gap-1 text-sm text-muted" aria-label={`${viewers} assistindo`}>
+            <Users size={16} aria-hidden="true" /> {viewers}
+          </span>
+        )}
+        {!active && !broadcast && !peerName && (
+          <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onGoLive}>
+            <Video size={17} aria-hidden="true" />
+            Entrar ao vivo
+          </Button>
+        )}
+        {!active && broadcast && !mine && (
+          <Button type="button" className="min-h-12 min-w-12 px-4" onClick={onWatch}>
+            <Eye size={17} aria-hidden="true" />
+            Assistir ao vivo
+          </Button>
+        )}
+        {sharing && (
+          <Button type="button" className="stop-live min-h-12 min-w-12 px-4" aria-label="Encerrar live e parar de compartilhar a tela" onClick={onStopLive}>
+            <Square size={15} aria-hidden="true" />
+            Encerrar live
+          </Button>
+        )}
+        {audience && active && (
+          <Button type="button" variant="ghost" className="min-h-12 min-w-12 px-4" aria-label="Sair da audiência" onClick={onLeaveAudience}>
+            Sair da audiência
+          </Button>
+        )}
+      </div>
       {notice && (
-        <p className="mb-0 mt-2 text-sm text-muted" role="status">
+        <p className="m-0 w-full text-sm text-muted" role="status">
           {notice}
         </p>
       )}

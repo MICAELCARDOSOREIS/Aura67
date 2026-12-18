@@ -5,7 +5,12 @@
    regras legadas de lá — em especial `.video-frame:has(video[hidden])`
    (sumia com o tile de quem estava sem câmera) e o min-height do palco.
    O visual dos elementos React vive nos utilitários do Call.tsx, que
-   estão na camada utilities e vencem esta camada components. */
+   estão na camada utilities e vencem esta camada components. Por isso a
+   cadeia de altura (seção > wrapper > player > palco > controles) fica
+   FORA de @layer no fim deste arquivo: sem isso overflow-auto/min-h-*
+   dos utilitários mantêm a página rolando e os controles abaixo da
+   dobra. As regras da grade/tile não disputam com utilitários e ficam
+   nesta camada, com especificidade alta contra professional.css. */
 @layer components {
 /* ---------- Estrutura: palco ocupa a altura disponível ---------- */
 .channel-call .call-stage[hidden],
@@ -92,6 +97,15 @@
   > .video-frame:nth-child(3) {
   grid-column: 1 / -1;
 }
+@media (min-width: 761px) {
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"]
+    > .video-frame:nth-child(3) {
+    width: calc(50% - 4px);
+    justify-self: center;
+  }
+}
 @media (max-width: 760px) {
   .channel-call .call-stage .direct-grid {
     gap: 6px;
@@ -111,79 +125,199 @@
     .direct-grid[data-count="3"]
     > .video-frame:nth-child(3) {
     grid-column: auto;
+    width: 100%;
   }
   .channel-call .call-stage .direct-grid[data-count="4"] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: minmax(0, 1fr);
   }
 }
-/* Spotlight: pinned manual ou única tela compartilhada (sem pinned). */
+/* Spotlight: pinned manual ou única tela compartilhada (sem pinned).
+   Desktop: spotlight à esquerda ocupando a altura toda do palco, demais
+   tiles numa faixa lateral de largura limitada (≤272px, e menor quando o
+   palco é baixo, via cqh do .call-stage) — nunca faixa larga cortada.
+   Mobile: spotlight em cima e faixa inferior compacta (tile ≤168px).
+   O tile do spotlight é 16:9 de verdade (largura limitada pela altura),
+   então o vídeo contain preenche sem faixas pretas desnecessárias; a
+   facecam PiP continua absoluta dentro dele. Máx. esperado: 4 tiles. */
 .channel-call
   .call-stage
-  .direct-grid:has(> .video-frame[data-pinned="true"]),
-.channel-call
-  .call-stage
-  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-    :has(> .video-frame[data-pinned="true"])
-  ) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr) minmax(64px, min(24%, 160px));
-  grid-auto-rows: minmax(64px, min(24%, 160px));
-  grid-auto-flow: dense;
-}
-.channel-call
-  .call-stage
-  .direct-grid[data-count="1"]:has(> .video-frame[data-pinned="true"]) {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-}
-.channel-call
-  .call-stage
-  .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
-.channel-call
-  .call-stage
-  .direct-grid[data-count="2"][data-live-count="1"]:not(
-    :has(> .video-frame[data-pinned="true"])
-  ) {
-  grid-template-columns: minmax(0, 1fr);
-}
-.channel-call
-  .call-stage
-  .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
-.channel-call
-  .call-stage
-  .direct-grid[data-count="3"][data-live-count="1"]:not(
-    :has(> .video-frame[data-pinned="true"])
-  ) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.channel-call
-  .call-stage
-  .direct-grid:not([data-count="1"]):has(
-    > .video-frame[data-pinned="true"]
-  )
-  > .video-frame[data-pinned="true"],
-.channel-call
-  .call-stage
-  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-    :has(> .video-frame[data-pinned="true"])
-  )
+  .direct-grid[data-count="1"]
   > .video-frame[data-live="true"] {
-  grid-column: 1 / -1;
-  grid-row: 1;
+  width: min(100%, calc((100cqh - 16px) * 16 / 9));
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  justify-self: center;
+  align-self: center;
 }
-.channel-call
-  .call-stage
-  .direct-grid:has(> .video-frame[data-pinned="true"])
-  > .video-frame:not([data-pinned="true"]),
-.channel-call
-  .call-stage
-  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-    :has(> .video-frame[data-pinned="true"])
-  )
-  > .video-frame:not([data-live="true"]) {
-  grid-column: auto;
-  grid-row: auto;
+@media (min-width: 761px) {
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns:
+      minmax(0, 1fr)
+      clamp(144px, min(272px, 26cqw, calc((100cqh - 40px) * 4 / 9)), 272px);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    grid-auto-flow: dense;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="2"][data-live-count="1"]:not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns: minmax(0, 1fr) clamp(180px, min(272px, 28cqw), 272px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"][data-live-count="1"]:not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns:
+      minmax(0, 1fr)
+      clamp(160px, min(272px, 26cqw, calc((100cqh - 24px) * 8 / 9)), 272px);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="4"]:has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="4"][data-live-count="1"]:not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns:
+      minmax(0, 1fr)
+      clamp(144px, min(272px, 26cqw, calc((100cqh - 32px) * 16 / 27)), 272px);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(
+      > .video-frame[data-pinned="true"]
+    )
+    > .video-frame[data-pinned="true"],
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame[data-live="true"] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: min(100%, calc((100cqh - 16px) * 16 / 9));
+    height: auto;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    justify-self: center;
+    align-self: center;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:has(> .video-frame[data-pinned="true"])
+    > .video-frame:not([data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame:not([data-live="true"]) {
+    grid-column: 2;
+    grid-row: auto;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    align-self: center;
+  }
+}
+@media (max-width: 760px) {
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-auto-rows: auto;
+    grid-auto-flow: dense;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="2"][data-live-count="1"]:not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"][data-live-count="1"]:not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(
+      > .video-frame[data-pinned="true"]
+    )
+    > .video-frame[data-pinned="true"],
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame[data-live="true"] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: min(100%, calc(100cqh * 16 / 9));
+    height: auto;
+    max-height: 100%;
+    aspect-ratio: 16 / 9;
+    justify-self: center;
+    align-self: center;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:has(> .video-frame[data-pinned="true"])
+    > .video-frame:not([data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame:not([data-live="true"]) {
+    grid-column: auto;
+    grid-row: 2;
+    width: 100%;
+    max-width: 168px;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    justify-self: center;
+    align-self: center;
+  }
 }
 
 /* ---------- Tile ---------- */
@@ -354,6 +488,12 @@
   .video-frame:not([data-live="true"])
   .rotate-stream {
   display: none;
+}
+.channel-call .call-stage .direct-grid .pin-stream:focus-visible,
+.channel-call .call-stage .direct-grid .rotate-stream:focus-visible {
+  outline: 3px solid var(--cyan, #57c8e8);
+  outline-offset: 2px;
+  opacity: 1;
 }
 .channel-call .call-stage .direct-grid .video-frame:hover .pin-stream,
 .channel-call .call-stage .direct-grid .video-frame:focus-within .pin-stream,
@@ -583,4 +723,164 @@
     flex: 1 1 auto;
   }
 }
+}
+
+/* ---------- Cadeia de altura e controles sempre visíveis ----------
+   FORA de @layer de propósito (como responsive.css): precisa vencer os
+   utilitários Tailwind do Call.tsx (overflow-auto, min-h-[58dvh], p-4,
+   h-full) que, somados ao <div> sem classe entre a <section> e o
+   .call-player, quebravam a altura definida — o palco virava uma faixa
+   curta com letterbox enorme e os controles caíam abaixo da dobra,
+   exigindo rolagem. Escopo fechado em [data-active="true"]: a tela de
+   pré-entrada e o miniplayer não mudam. Nenhuma classe nova é exigida
+   do TSX; o wrapper é o único filho <div> da seção ativa. */
+.channel-call[data-active="true"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.channel-call[data-active="true"] > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+.channel-call[data-active="true"] > div[hidden] {
+  display: none;
+}
+.channel-call[data-active="true"] .call-player {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 10px 0;
+  overflow: hidden;
+}
+.channel-call[data-active="true"] .call-player:fullscreen {
+  width: 100%;
+  height: 100%;
+}
+/* Cabeçalho, banners, avisos e qualidade: altura natural, sem empurrar
+   os controles para fora; banners altos rolam por dentro. */
+.channel-call[data-active="true"] .call-player > :not(.call-stage) {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+}
+.channel-call[data-active="true"] .call-player .consent-banner {
+  max-height: 38dvh;
+  margin-bottom: 0;
+  overflow-y: auto;
+}
+.channel-call[data-active="true"] .call-player .live-status {
+  margin-block: 0;
+  padding: 6px 10px;
+}
+.channel-call[data-active="true"] .call-player .quality-menu {
+  max-height: 30dvh;
+  overflow-y: auto;
+}
+/* Palco: ocupa toda a altura restante da viewport (cadeia flex com
+   min-height:0 desde a seção, que já é flex-1 na coluna h-dvh da
+   página), sem rolagem da página. container-type:size dá cqw/cqh às
+   regras do spotlight/faixa lateral na camada components. */
+.channel-call[data-active="true"] .call-player .call-stage {
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-lg, 14px);
+  container-type: size;
+}
+/* Sem vídeo (só voz): lista de avatares pode rolar dentro do palco. */
+.channel-call[data-active="true"] .call-player .call-stage[data-empty="true"] {
+  overflow-y: auto;
+}
+/* Host do SDK (mount sem classe própria; direct-grid/rtk-meeting dentro):
+   estica no palco em vez de depender de height:100% sobre pai indefinido. */
+.channel-call[data-active="true"] .call-stage > div:not([hidden]) {
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
+.channel-call[data-active="true"] .call-stage > div:not([hidden]):last-of-type {
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+}
+.channel-call[data-active="true"] .call-stage .direct-grid,
+.channel-call[data-active="true"] .call-stage rtk-meeting {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+}
+/* Controles: barra fixa no rodapé do player (sticky como rede de
+   segurança se algo rolar), acima do palco, com respiro da safe-area.
+   Em fluxo flex ela já nasce visível porque o palco encolhe (min-height:0). */
+.channel-call[data-active="true"] .call-player .call-controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  flex: none;
+  width: 100%;
+  max-width: 100%;
+  margin-top: auto;
+  padding: 8px max(8px, env(safe-area-inset-right, 0px))
+    calc(8px + env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(8 9 12 / 96%);
+}
+.channel-call[data-active="true"] .call-player .call-controls > div {
+  max-width: 100%;
+}
+.channel-call[data-active="true"] .call-player .call-controls p {
+  margin: 0;
+}
+.channel-call[data-active="true"] .call-player .call-controls button:focus-visible,
+.channel-call[data-active="true"] .call-player .call-dialog-head button:focus-visible {
+  outline: 3px solid var(--cyan, #57c8e8);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .channel-call[data-active="true"] .call-player {
+    padding: 6px 6px 0;
+  }
+  .channel-call[data-active="true"] .call-player .call-stage {
+    padding: 6px;
+    border-radius: var(--radius-md, 10px);
+  }
+}
+/* Janela baixa (landscape de celular/notebook pequeno): compacta o
+   cabeçalho e esconde só textos de dica, nunca controles nem status. */
+@media (max-height: 560px) {
+  .channel-call[data-active="true"] .call-player .call-dialog-head .eyebrow,
+  .channel-call[data-active="true"] .call-player .call-controls p,
+  .channel-call[data-active="true"] .call-player .live-status p {
+    display: none;
+  }
+  .channel-call[data-active="true"] .call-player .call-dialog-head h2 {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel-call[data-active="true"] .call-player .call-controls {
+    scroll-behavior: auto;
+    transition: none;
+  }
 }
