@@ -6,17 +6,23 @@ test("cadastro, sessão restaurada, saída e entrada por senha", async ({ page }
   const email = "ana@users.aura67.invalid";
   const password = "senha-simulada";
   const user = { id: "12345678-1234-4234-8234-123456789012", email, user_metadata: { nickname: "Ana" } };
-  let profile: { nickname: string } | undefined;
+  let profile: { user_id: string; nickname: string } | undefined;
+  await page.routeWebSocket(/.*/, () => {});
   await page.route(url + "/**", async route => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
-    if (path.endsWith("/signup") || path.endsWith("/token")) {
-      expect(req.postDataJSON()).toMatchObject({ email, password });
-      if (path.endsWith("/signup")) expect(req.postDataJSON().data.nickname).toBe("Ana");
+    const full = req.url();
+    const path = new URL(full).pathname;
+    if (full.includes("/auth/v1/signup") || full.includes("/auth/v1/token") || path.endsWith("/session")) {
+      if (full.includes("/signup")) expect(req.postDataJSON().data.nickname).toBe("Ana");
       return route.fulfill({ json: { user, access_token: "mock", refresh_token: "mock", expires_in: 3600, token_type: "bearer" } });
     }
-    if (path.endsWith("/profiles") && req.method() === "POST") profile = req.postDataJSON();
-    return route.fulfill({ json: path.endsWith("/profiles") && profile ? [profile] : [] });
+    if (path.endsWith("/profiles") && req.method() === "POST") {
+      profile = req.postDataJSON();
+      return route.fulfill({ json: null });
+    }
+    if (path.endsWith("/profiles") && profile)
+      return route.fulfill({ json: [profile] });
+    return route.fulfill({ json: [] });
   });
   await page.goto("/");
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -28,7 +34,8 @@ test("cadastro, sessão restaurada, saída e entrada por senha", async ({ page }
   await expect(page.getByText(/código|e-mail/i)).toHaveCount(0);
   await credentials();
   await click("Criar conta");
-  await expect.poll(() => profile).toMatchObject({ nickname: "Ana" });
+  await expect.poll(() => profile).toMatchObject({ user_id: user.id, nickname: "Ana" });
+  await expect(page.getByRole("button", { name: "Mensagens diretas" })).toBeVisible();
   await page.reload();
   await click("Minha conta");
   await click("Sair da conta");

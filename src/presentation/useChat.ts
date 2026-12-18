@@ -6,6 +6,12 @@ import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { chat, client, watch, invalid } from "../infra/container";
+import {
+  authFailureNotice,
+  canSend,
+  draftToSend,
+  usernameProblem,
+} from "./chatGuards";
 import type { Draft } from "../domain/chat";
 export const useRoom = create<{
   room: Draft["room"];
@@ -39,28 +45,14 @@ export function useAccount() {
     if (loginPendingRef.current) return;
     const username = String(form.get("username") ?? "").trim();
     const password = String(form.get("password") ?? "");
-    const legacy = mode === "login" && username.includes("@");
-    if (!legacy && !/^[a-zA-Z0-9_]{3,32}$/.test(username))
-      return tell("Use de 3 a 32 letras sem acentos, números ou sublinhados.");
+    const problem = usernameProblem(mode, username);
+    if (problem) return tell(problem);
     loginPendingRef.current = true;
     setLoginPending(true);
     tell("");
     try {
       const { data, error } = await authenticate(mode, username, password);
-      if (error) {
-        if (error.status === 429)
-          return tell("Muitas tentativas. Aguarde e tente novamente.");
-        if (
-          error.code === "user_already_exists" ||
-          error.code === "email_exists"
-        )
-          return tell("Nome de usuário indisponível. Escolha outro.");
-        return tell(
-          mode === "signup"
-            ? "Não foi possível criar a conta. Confira o nome e a senha."
-            : "Nome de usuário ou senha incorretos.",
-        );
-      }
+      if (error) return tell(authFailureNotice(mode, error));
       if (!data.session)
         tell("Cadastro indisponível. Procure o administrador.");
     } catch {
@@ -171,9 +163,9 @@ export function useChat(user: string, room: Draft["room"]) {
     },
   });
   function submit() {
-    if (!text.trim() || sending.current || send.isPending) return;
+    if (!canSend(text, sending.current || send.isPending)) return;
     sending.current = true;
-    const d = pending ?? draft.prepare(text);
+    const d = draftToSend(pending, text, draft.prepare);
     setPending(d);
     send.mutate(d);
   }

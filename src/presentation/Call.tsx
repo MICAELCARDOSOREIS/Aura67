@@ -28,8 +28,8 @@ import {
   type ScreenShareConsent,
   type ShareMode,
 } from "../domain/call";
-import {createPortal} from "react-dom";
-function useCall(room: string,nickname:string) {
+import { createPortal } from "react-dom";
+function useCall(room: string, nickname: string) {
   const mount = useRef<HTMLDivElement>(null);
   const session = useRef<CallSession | null>(null);
   const [media, setMedia] = useState(idleMedia);
@@ -48,14 +48,19 @@ function useCall(room: string,nickname:string) {
     setConsent(
       choice === "video" ? initialConsent : requestConsent(initialConsent),
     );
-    join(room, controller.signal, (state) => {
-      if (controller.signal.aborted) return;
-      setMedia(state);
-      if (!state.screen) {
-        setConsent((c) => (c.phase === "sharing" ? revokeConsent() : c));
-        tell(state.error ?? "");
-      } else if (state.error) tell(state.error);
-    },nickname)
+    join(
+      room,
+      controller.signal,
+      (state) => {
+        if (controller.signal.aborted) return;
+        setMedia(state);
+        if (!state.screen) {
+          setConsent((c) => (c.phase === "sharing" ? revokeConsent() : c));
+          tell(state.error ?? "");
+        } else if (state.error) tell(state.error);
+      },
+      nickname,
+    )
       .then((callSession) => {
         if (!controller.signal.aborted) {
           session.current = callSession;
@@ -149,8 +154,14 @@ function useCall(room: string,nickname:string) {
     title: !active
       ? "Chamada"
       : consent.phase === "sharing"
-        ? mode === "game" ? "Jogo ao vivo" : "Tela compartilhada"
-        : choice === "game" ? "Go Live" : choice === "screen" ? "Compartilhamento de tela" : "Chamada",
+        ? mode === "game"
+          ? "Jogo ao vivo"
+          : "Tela compartilhada"
+        : choice === "game"
+          ? "Go Live"
+          : choice === "screen"
+            ? "Compartilhamento de tela"
+            : "Chamada",
     askScreenShare: (next: ShareMode) => {
       setMode(next);
       setConsent((c) => requestConsent(c));
@@ -160,8 +171,20 @@ function useCall(room: string,nickname:string) {
     stopScreenShare,
   };
 }
-export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElement|null;title:string;nickname:string; room: string; onLeave: () => void }) {
-  const vm = useCall(room,useRef(nickname).current);
+export function Call({
+  room,
+  onLeave,
+  sidebar,
+  title,
+  nickname,
+}: {
+  sidebar: HTMLElement | null;
+  title: string;
+  nickname: string;
+  room: string;
+  onLeave: () => void;
+}) {
+  const vm = useCall(room, useRef(nickname).current);
   const player = useRef<HTMLDivElement>(null);
   const [fullError, setFullError] = useState(false);
   const [full, setFull] = useState(false);
@@ -176,22 +199,51 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
     else await player.current?.requestFullscreen();
   }
   return (
-      <section className="channel-call" data-active={vm.active}
-        aria-labelledby="call-dialog-title">
-        {sidebar && vm.ready && createPortal(<><strong>Voz · {title}</strong>
- <div data-speaking={vm.media.speaking}>{nickname} {vm.media.screen&&<b>AO VIVO</b>}</div>
- {vm.media.participants?.map(p=><div key={p.id} data-speaking={p.speaking}>{p.name} {p.live&&<b>AO VIVO</b>}<input aria-label={"Volume de "+p.name} type="range" defaultValue={100} onChange={e=>p.volume(+e.target.value/100)}/></div>)}</>,sidebar)}
-        <div className="call-player" ref={player}>
+    <section
+      className="channel-call"
+      data-active={vm.active}
+      aria-labelledby="call-dialog-title"
+    >
+      {sidebar &&
+        vm.ready &&
+        createPortal(
+          <>
+            <strong>Voz · {title}</strong>
+            <div data-speaking={vm.media.speaking}>
+              {nickname} {vm.media.screen && <b>AO VIVO</b>}
+            </div>
+            {vm.media.participants?.map((p) => (
+              <div key={p.id} data-speaking={p.speaking}>
+                {p.name} {p.live && <b>AO VIVO</b>}
+                <input
+                  aria-label={"Volume de " + p.name}
+                  type="range"
+                  defaultValue={100}
+                  onChange={(e) => p.volume(+e.target.value / 100)}
+                />
+              </div>
+            ))}
+          </>,
+          sidebar,
+        )}
+      <div className="call-player" ref={player}>
         <div className="call-dialog-head">
           <div>
             <p className="eyebrow">Conversa ao vivo</p>
-            <h2 id="call-dialog-title">{vm.title} · {title}</h2>
+            <h2 id="call-dialog-title">
+              {vm.title} · {title}
+            </h2>
           </div>
           <div className="conversation-actions">
             {vm.active && document.fullscreenEnabled && (
-              <Button variant="ghost" title={full ? "Sair da tela cheia" : "Tela cheia"}
+              <Button
+                variant="ghost"
+                title={full ? "Sair da tela cheia" : "Tela cheia"}
                 aria-label={full ? "Sair da tela cheia" : "Tela cheia"}
-                onClick={() => void toggleFull().catch(() => setFullError(true))}>
+                onClick={() =>
+                  void toggleFull().catch(() => setFullError(true))
+                }
+              >
                 {full ? <Minimize size={20} /> : <Maximize size={20} />}
               </Button>
             )}
@@ -223,10 +275,14 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
                 {vm.game ? "Parar transmissão" : "Parar compartilhamento"}
               </Button>
             )}
-            <Button variant="ghost" onClick={() => {
-              if (document.fullscreenElement === player.current) void document.exitFullscreen();
-              onLeave();
-            }}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                if (document.fullscreenElement === player.current)
+                  void document.exitFullscreen();
+                onLeave();
+              }}
+            >
               {vm.active ? (
                 "Sair da chamada"
               ) : (
@@ -261,10 +317,12 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
               ))}
             </fieldset>
             <p>
-              Você entra com câmera e microfone desligados. Ative cada um quando quiser.
+              Você entra com câmera e microfone desligados. Ative cada um quando
+              quiser.
             </p>
             <p>
-              O modo direto aceita até quatro pessoas e pode revelar seu endereço IP aos participantes.
+              O modo direto aceita até quatro pessoas e pode revelar seu
+              endereço IP aos participantes.
             </p>
             <Button autoFocus className="join-call" onClick={vm.enter}>
               Entrar na chamada
@@ -295,56 +353,61 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
               {vm.media.peers
                 ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala`
                 : "Aguardando participantes"}
-              {vm.media.peers > 0 && ` · ${
-                vm.media.connection === "connected" ? "Conexão ativa" :
-                vm.media.connection === "reconnecting" ? "Reconectando…" :
-                "Conectando…"
-              }`}
+              {vm.media.peers > 0 &&
+                ` · ${
+                  vm.media.connection === "connected"
+                    ? "Conexão ativa"
+                    : vm.media.connection === "reconnecting"
+                      ? "Reconectando…"
+                      : "Conectando…"
+                }`}
             </span>
           </div>
         )}
         {vm.canSetStreamSettings && vm.consent.phase === "sharing" && (
           <details className="quality-menu">
-            <summary>{vm.media.quality} · {vm.media.fps} FPS</summary>
-          <div className="stream-settings">
-            <label>
-              Qualidade
-              <select
-                aria-label="Qualidade da transmissão"
-                disabled={vm.busy}
-                value={vm.media.quality}
-                onChange={(event) =>
-                  void vm.setStreamSettings({
-                    quality: event.target.value as StreamQuality,
-                    fps: vm.media.fps,
-                  })
-                }
-              >
-                <option value="480p">480p · econômica</option>
-                <option value="720p">720p · recomendada</option>
-                <option value="1080p">1080p · alta</option>
-              </select>
-            </label>
-            <label>
-              FPS
-              <select
-                aria-label="FPS da transmissão"
-                disabled={vm.busy}
-                value={vm.media.fps}
-                onChange={(event) =>
-                  void vm.setStreamSettings({
-                    quality: vm.media.quality,
-                    fps: Number(event.target.value) as StreamSettings["fps"],
-                  })
-                }
-              >
-                <option value={15}>15 FPS</option>
-                <option value={30}>30 FPS</option>
-                <option value={60}>60 FPS</option>
-              </select>
-            </label>
-            <small>Limites máximos; navegador e rede podem reduzir.</small>
-          </div>
+            <summary>
+              {vm.media.quality} · {vm.media.fps} FPS
+            </summary>
+            <div className="stream-settings">
+              <label>
+                Qualidade
+                <select
+                  aria-label="Qualidade da transmissão"
+                  disabled={vm.busy}
+                  value={vm.media.quality}
+                  onChange={(event) =>
+                    void vm.setStreamSettings({
+                      quality: event.target.value as StreamQuality,
+                      fps: vm.media.fps,
+                    })
+                  }
+                >
+                  <option value="480p">480p · econômica</option>
+                  <option value="720p">720p · recomendada</option>
+                  <option value="1080p">1080p · alta</option>
+                </select>
+              </label>
+              <label>
+                FPS
+                <select
+                  aria-label="FPS da transmissão"
+                  disabled={vm.busy}
+                  value={vm.media.fps}
+                  onChange={(event) =>
+                    void vm.setStreamSettings({
+                      quality: vm.media.quality,
+                      fps: Number(event.target.value) as StreamSettings["fps"],
+                    })
+                  }
+                >
+                  <option value={15}>15 FPS</option>
+                  <option value={30}>30 FPS</option>
+                  <option value={60}>60 FPS</option>
+                </select>
+              </label>
+              <small>Limites máximos; navegador e rede podem reduzir.</small>
+            </div>
           </details>
         )}
         {vm.ready && vm.consent.phase === "awaiting_consent" && (
@@ -360,7 +423,9 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
             </h3>
             <p>
               {vm.game && "Escolha a janela do jogo no navegador. "}
-              {vm.game ? "Se disponível, marque a opção de áudio no seletor. Outros sons do sistema podem ser ouvidos. " : vm.direct && "O áudio do sistema não será transmitido. "}
+              {vm.game
+                ? "Se disponível, marque a opção de áudio no seletor. Outros sons do sistema podem ser ouvidos. "
+                : vm.direct && "O áudio do sistema não será transmitido. "}
               {vm.direct &&
                 vm.media.video &&
                 "A câmera voltará a aparecer quando você parar. "}
@@ -393,20 +458,30 @@ export function Call({ room, onLeave,sidebar,title,nickname }: {sidebar:HTMLElem
             <div>
               <strong>{vm.game ? "Jogo ao vivo" : "Tela compartilhada"}</strong>
               <p>
-                {vm.media.source ? `Origem: ${vm.media.source}. ` : "A origem foi escolhida no seletor do navegador. "}
-                Ao vivo para os participantes deste canal. {vm.direct && (vm.media.gameAudio?"Áudio do jogo ativo.":"Sem áudio do sistema.")}
+                {vm.media.source
+                  ? `Origem: ${vm.media.source}. `
+                  : "A origem foi escolhida no seletor do navegador. "}
+                Ao vivo para os participantes deste canal.{" "}
+                {vm.direct &&
+                  (vm.media.gameAudio
+                    ? "Áudio do jogo ativo."
+                    : "Sem áudio do sistema.")}
               </p>
             </div>
             {vm.media.connection !== "connected" && vm.media.peers > 0 && (
               <span className="live-connection">
-                {vm.media.connection === "reconnecting" ? "Reconectando…" : "Conectando…"}
+                {vm.media.connection === "reconnecting"
+                  ? "Reconectando…"
+                  : "Conectando…"}
               </span>
             )}
           </section>
         )}
-        <p className="call-notice" role="status">{fullError ? "Tela cheia indisponível neste navegador." : vm.notice}</p>
+        <p className="call-notice" role="status">
+          {fullError ? "Tela cheia indisponível neste navegador." : vm.notice}
+        </p>
         <div hidden={!vm.active} ref={vm.mount} className="call-stage" />
-        </div>
-      </section>
+      </div>
+    </section>
   );
 }

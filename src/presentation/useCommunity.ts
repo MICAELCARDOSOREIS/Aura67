@@ -11,6 +11,12 @@ import { community } from "../infra/community";
 import { exportWorkspace } from "../infra/export";
 import { enablePush, disablePush, pushSupportState } from "../infra/push";
 import { useRoom } from "./useChat";
+import {
+  actionNotice,
+  friendTarget,
+  inviteCode,
+  requestFriendNotice,
+} from "./communityGuards";
 export function useCommunity(user: string) {
   const cache = useQueryClient();
   const [invite, setInvite] = useState<{ space: string; code: string }>();
@@ -65,10 +71,7 @@ export function useCommunity(user: string) {
       target?: string;
     }) => community.run(user, validate(op, value, target)),
     onMutate: () => tell(""),
-    onError: (_, { op }) =>
-      tell(op === "join"
-        ? "Confira o convite e a conexão. O convite pode ter expirado ou já ter sido usado."
-        : "Não foi possível concluir. Confira os dados, permissões e conexão."),
+    onError: (_, { op }) => tell(actionNotice(op, true)),
     onSuccess: async (id, { op, target }) => {
       if (op === "invite" && id && target) {
         setInvite({ space: target, code: id });
@@ -81,14 +84,7 @@ export function useCommunity(user: string) {
         pick("dm");
         select(id);
       }
-      tell(
-        op === "join"
-          ? "Você entrou no servidor."
-          : op === "create" ? "Servidor criado."
-          : op === "request"
-            ? "Pedido enviado."
-            : "Alteração salva.",
-      );
+      tell(actionNotice(op, false));
     },
   });
   const members =
@@ -169,20 +165,16 @@ export function useCommunity(user: string) {
     pick,
     busy: task.isPending || mutation.isPending || roleMutation.isPending,
     requestFriend: (input: string, onSuccess?: () => void) => {
-      const id = input.trim().toLowerCase();
-      try {
-        validate("request", id);
-      } catch {
-        return tell("ID inválido. Copie o ID completo na aba Amigos.");
-      }
-      if (id === user) return tell("Esse é o seu ID. Use o ID de outra pessoa.");
-      const contact = data?.contacts.find(c => c.sender === id || c.recipient === id);
-      if (contact) return tell(contact.room ? "Vocês já são amigos." :
-        contact.sender === user ? "Você já enviou um pedido." : "Você já recebeu um pedido dessa pessoa.");
+      const id = friendTarget(input);
+      const blocked = requestFriendNotice(user, id, data?.contacts);
+      if (blocked) return tell(blocked);
       mutation.mutate({ op: "request", value: id }, { onSuccess });
     },
     join: (input: string, onSuccess: () => void) =>
-      mutation.mutate({ op: "join", value: input.split("#convite=").at(-1)! }, { onSuccess }),
+      mutation.mutate(
+        { op: "join", value: inviteCode(input) },
+        { onSuccess },
+      ),
     run: (op: Action, value = "", target?: string) =>
       mutation.mutate({ op, value, target }),
   };

@@ -3,15 +3,18 @@ import { test, expect } from "@playwright/test";
 test("chamada no canal preserva navegação e rascunho", async ({ page }) => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url || process.env.NEXT_PUBLIC_CALLS !== "true") return test.skip();
-  const user = { id: "12345678-1234-4234-8234-123456789012", user_metadata: {} };
+  const user = { id: "12345678-1234-4234-8234-123456789012", user_metadata: { nickname: "Ana" } };
   await page.routeWebSocket(/.*/, socket => {
     if (socket.url().includes("gateway.test"))
       socket.send(JSON.stringify({ type: "welcome", peers: [] }));
   });
   await page.route(url + "/**", route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/token"))
+    const full = route.request().url();
+    const path = new URL(full).pathname;
+    if (full.includes("/auth/v1/token") || path.endsWith("/session"))
       return route.fulfill({ json: { user, access_token: "mock", refresh_token: "mock", expires_in: 3600, token_type: "bearer" } });
+    if (path.endsWith("/profiles"))
+      return route.fulfill({ json: [{ user_id: user.id, nickname: "Ana" }] });
     if (path.endsWith("/call"))
       return route.fulfill({ json: { gateway: "wss://gateway.test", token: "mock" } });
     return route.fulfill({ json: path.endsWith("/members") ? [{ user_id: user.id }] : [] });

@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { empty, updateQueue, videoId } from "./music";
+import {
+  empty,
+  formatDuration,
+  idsFromBody,
+  updateQueue,
+  videoId,
+} from "./music";
 it("valida o host e o identificador antes de incorporar vídeos", () => {
   for (const url of [
     "https://youtu.be/abc12345678",
@@ -11,6 +17,18 @@ it("valida o host e o identificador antes de incorporar vídeos", () => {
     "https://youtu.be/abc",
   ])
     expect(() => videoId(url)).toThrow();
+});
+it("extrai identificadores de YouTube no corpo da mensagem", () => {
+  const body =
+    "> Alguém: ouve essa\nhttps://www.youtube.com/watch?v=abc12345678&t=30s e também https://youtu.be/xyz12345678), mas ignore https://example.com/watch?v=abc12345678";
+  expect(idsFromBody(body)).toEqual(["abc12345678", "xyz12345678"]);
+  expect(idsFromBody("sem links aqui")).toEqual([]);
+  expect(idsFromBody("https://youtu.be/curto")).toEqual([]);
+});
+it("formata durações do YouTube", () => {
+  expect(formatDuration("PT4M13S")).toBe("4:13");
+  expect(formatDuration("PT1H2M3S")).toBe("1:02:03");
+  expect(formatDuration("")).toBe("");
 });
 it("eventos de fim simultâneos avançam apenas uma vez", () => {
   const first = updateQueue(empty, "abc12345678", "a");

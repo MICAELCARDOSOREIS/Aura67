@@ -8,9 +8,29 @@ export type Directory = {
   spaces: Space[];
   channels: Channel[];
   contacts: { sender: string; recipient: string; room: string | null }[];
-  profiles: { user_id: string; nickname: string; presence?:string; photo?:string; seen?:string }[];
+  profiles: {
+    user_id: string;
+    nickname: string;
+    presence?: string;
+    photo?: string;
+    seen?: string;
+  }[];
   roster?: RosterEntry[];
 };
+export type Profile = Directory["profiles"][number];
+export type Presence = "Online" | "Ausente" | "Ocupado" | "Invisível";
+const PRESENCE_WINDOW_MS = 90_000;
+export function visiblePresence(
+  profile: Profile | undefined,
+  id: string,
+  now = Date.now(),
+): "Online" | "Ausente" | "Ocupado" | "Offline" {
+  const presence = profile?.presence as Presence | undefined;
+  if (!presence || presence === "Invisível" || !profile) return "Offline";
+  if (id === "local") return presence;
+  const seen = profile.seen ? Date.parse(profile.seen) : Number.NaN;
+  return now - seen < PRESENCE_WINDOW_MS ? presence : "Offline";
+}
 export const initial: Directory = {
   spaces: [{ id: "home", name: "Início", owner_id: "" }],
   channels: rooms.map((id) => ({ name: id, id, space_id: "home" })),
@@ -63,7 +83,9 @@ export function changeLocal(
       throw Error("Canal existente");
     data.channels.push({ id, space_id: target, name: label });
   } else if (operation === "profile")
-    data.profiles = [{ ...data.profiles[0],user_id: "local", nickname: label }];
+    data.profiles = [
+      { ...data.profiles[0], user_id: "local", nickname: label },
+    ];
   else throw Error("Requer conta online");
   return { data, id };
 }

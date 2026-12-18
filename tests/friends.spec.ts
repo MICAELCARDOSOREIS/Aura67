@@ -5,14 +5,17 @@ test("gerencia amigos pelo teclado em tela estreita", async ({ page }) => {
   if (!url) return test.skip();
   const id = "12345678-1234-4234-8234-123456789012";
   const other = "23456789-1234-4234-8234-123456789012";
-  const user = { id, user_metadata: {} };
+  const user = { id, user_metadata: { nickname: "Ana" } };
   let sent = false;
   await page.routeWebSocket(/.*/, () => {});
   await page.route(url + "/**", route => {
     const req = route.request();
-    const path = new URL(req.url()).pathname;
-    if (path.endsWith("/token"))
+    const full = req.url();
+    const path = new URL(full).pathname;
+    if (full.includes("/auth/v1/token") || path.endsWith("/session"))
       return route.fulfill({ json: { user, access_token: "mock", refresh_token: "mock", expires_in: 3600, token_type: "bearer" } });
+    if (path.endsWith("/profiles"))
+      return route.fulfill({ json: [{ user_id: id, nickname: "Ana" }] });
     if (path.endsWith("/manage_space")) {
       expect(req.postDataJSON()).toMatchObject({ operation: "request", target: other });
       sent = true;

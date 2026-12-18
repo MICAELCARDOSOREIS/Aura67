@@ -41,3 +41,26 @@ export function updateQueue(
   if (q.videos.length >= 50) throw Error("Fila cheia");
   return { ...q, videos: [...q.videos, action], started: q.started ?? now };
 }
+export function idsFromBody(body: string): string[] {
+  const ids: string[] = [];
+  const candidates = body.match(/https:\/\/[^\s"'<>]+/g) ?? [];
+  for (const raw of candidates) {
+    try {
+      ids.push(videoId(raw.replace(/[),.;:!?]+$/, "")));
+    } catch {
+      // Endereço que não é vídeo do YouTube, como Discord trata links comuns.
+    }
+  }
+  return [...new Set(ids)];
+}
+export function formatDuration(iso: string): string {
+  const parsed = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso ?? "");
+  if (!parsed) return "";
+  const h = Number(parsed[1] ?? 0),
+    m = Number(parsed[2] ?? 0),
+    s = Number(parsed[3] ?? 0);
+  const tail = `${m}:${String(s).padStart(2, "0")}`;
+  return h
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : tail;
+}
