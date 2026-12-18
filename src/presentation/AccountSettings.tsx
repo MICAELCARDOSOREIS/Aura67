@@ -15,12 +15,14 @@ export function AccountSettings({
   dialog,
   vm,
   online,
+  guest,
   logout,
   nickname,
 }: {
   dialog: RefObject<HTMLDialogElement | null>;
   vm: ReturnType<typeof useCommunity>;
   online: boolean;
+  guest: boolean;
   logout: () => void;
   nickname: string;
 }) {
@@ -46,7 +48,13 @@ export function AccountSettings({
           </span>
           <div>
             <strong dir="auto">{display}</strong>
-            <p>{online ? "Conta conectada" : "Perfil local"}</p>
+            <p>
+              {online
+                ? "Conta conectada"
+                : guest
+                  ? "Visitante neste dispositivo · Gmail não verificado"
+                  : "Perfil local"}
+            </p>
           </div>
         </div>
       </div>
@@ -180,10 +188,14 @@ export function AccountSettings({
         { label: "Dados e backup", icon: Download, content: backup },
       ]}
       footer={
-        online &&
+        (online || guest) &&
         (confirmExit ? (
           <div className="exit-confirm">
-            <p>Sair neste dispositivo? Os rascunhos serão apagados.</p>
+            <p>
+              {guest
+                ? "Sair do modo visitante neste dispositivo?"
+                : "Sair neste dispositivo? Os rascunhos serão apagados."}
+            </p>
             <Button variant="ghost" onClick={() => setConfirmExit(false)}>
               Cancelar
             </Button>
@@ -194,7 +206,7 @@ export function AccountSettings({
         ) : (
           <Button variant="ghost" onClick={() => setConfirmExit(true)}>
             <LogOut size={18} />
-            Sair da conta
+            {guest ? "Sair do modo visitante" : "Sair da conta"}
           </Button>
         ))
       }

@@ -1,10 +1,11 @@
 # Ativação dos serviços
 
 ## Banco e autenticação
+
 Use .env.local com permissão 600. DATABASE_URL é restrita aos scripts no computador de desenvolvimento. Use o endereço direto PostgreSQL com senha codificada e TLS verificável. Com a CLI vinculada, os scripts conferem o projeto e usam o pooler de sessão da CLI na porta 5432. A senha continua vindo de DATABASE_URL. Para certificados privados, configure NODE_EXTRA_CA_CERTS com a CA oficial. Nunca desabilite a validação.
 
 1. Execute npm run db:check para validar a conexão e listar pendências. Em banco novo, npm run db:apply executa as migrações pendentes em uma transação e registra os hashes no esquema aura_internal. Em banco com migrações aplicadas manualmente, reconcilie o histórico antes. Não misture o script com outro gerenciador de migrações.
-2. Habilite OTP por e-mail com {{ .Token }} no modelo. Se o cadastro estiver liberado, novos usuários podem criar servidores próprios. O acesso aos canais originais depende de public.members. O cadastro não concede esse acesso.
+2. Habilite OTP por e-mail com {{ .Token }} no modelo. Se o cadastro estiver liberado, novos usuários podem criar servidores próprios. O acesso aos canais originais depende de public.members. O cadastro não concede esse acesso. A opção de visitante aceita e-mail sem verificação apenas como apelido e mantém dados no navegador; não autentica nem concede acesso ao Supabase. O provedor de e-mail padrão do Supabase limita o envio a 2 mensagens por hora por projeto; para maior volume em produção, configure SMTP próprio no painel Authentication. Essa configuração hospedada é independente de `email_sent` em `supabase/config.toml`, que vale para execução local.
 3. Teste duas contas, convite válido por 24 horas, troca de canal, apelido e amizade por UUID. A terceira conta deve ficar sem acesso. Valide proprietário, administrador, moderador e membro. Pedidos recebidos aparecem no botão de comunidade. Canais privados dependem de aceite.
 4. A fila aceita até 50 links do YouTube. Ao abrir a fila, o player tenta acompanhar o instante de início. Relógios divergentes, bloqueio de autoplay e restrições de incorporação afetam reprodução. Fechar a fila desmonta o player. O avanço automático depende de um player ativo. A busca exige a função youtube-search configurada.
 
@@ -15,6 +16,7 @@ O build conectado usa `NEXT_PUBLIC_CALLS=true`. Cada participante confirma a ent
 Na instalação direta, configure `CALL_GATEWAY` com o endereço wss do Worker e use a mesma chave aleatória `CALL_SIGNING_KEY` na função e no Worker. Deixe `CF_APP_ID` ausente. O caminho opcional RealtimeKit exige provisionar aplicativo, preset de convidado e reuniões distintas por canal antes de definir `CF_ACCOUNT_ID`, `CF_APP_ID`, `CLOUDFLARE_API_TOKEN`, `CF_GUEST_PRESET` e `CALL_ROOMS`. O SDK é preparado no pré-build. O caminho RealtimeKit requer homologação separada.
 
 ## Limites e serviços adicionais
+
 - **Cargos e moderação:** migração `202612170005_roles.sql` habilita `owner`, `admin`, `moderator` e `member` com RPCs `set_member_role` e `delete_message`.
 - **Proteção contra abuso e carga:** migração `202612170006_rate_limit.sql` limita envios a 15 mensagens a cada 10 segundos por usuário/canal. Para carga de mensagens em projeto isolado, execute `npm run test:load:messages` com `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e `TEST_ACCESS_TOKEN`.
 - **Upload Cloudflare R2:** migração `202612170007_attachments.sql` + Edge Function `supabase/functions/upload/index.js`. O Worker em `cloudflare/anexos` recebe o vínculo FILES com o bucket privado aura67-anexos. Use a mesma `FILE_SIGNING_KEY` no Worker e na função, e defina `FILE_GATEWAY` na função. Cada autorização HMAC vale cinco minutos para um único método e objeto. O PUT exige tamanho e MIME assinados.
@@ -23,7 +25,6 @@ Na instalação direta, configure `CALL_GATEWAY` com o endereço wss do Worker e
 - **Compartilhamento de tela:** requer consentimento explícito na chamada ativa (`Call.tsx`) e revogação automática ao sair.
 - **Backups e exportação:** exportação JSON/Markdown disponível no painel de comunidade; backup lógico do banco via `npm run db:backup` (salvo com permissão 600 e checksum SHA-256 em `backups/`).
 - **Monitoramento:** `src/infra/telemetry.ts` captura erros e latência sem PII; configure `NEXT_PUBLIC_TELEMETRY_ENDPOINT` apenas se desejar envio externo. Os testes de Edge Functions e chamadas usam respostas simuladas e não substituem homologação com credenciais reais.
-
 
 ## Ordem de ativação
 

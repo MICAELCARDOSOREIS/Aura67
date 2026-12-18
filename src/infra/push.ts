@@ -1,4 +1,4 @@
-import { client } from "./container";
+import { client, isLocalGuest } from "./container";
 
 export type PushState =
   "unsupported" | "unconfigured" | "default" | "granted" | "denied";
@@ -32,7 +32,8 @@ export function pushSupportState(): PushState {
 
 export async function enablePush(): Promise<"granted" | "denied"> {
   const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  if (!key || !client) throw Error("Notificações push não configuradas.");
+  if (!key || !client || isLocalGuest())
+    throw Error("Notificações push não configuradas.");
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return "denied";
   const reg = await navigator.serviceWorker.ready;
@@ -65,7 +66,7 @@ export async function disablePush(): Promise<void> {
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
   const endpoint = sub.endpoint;
-  if (client) {
+  if (client && !isLocalGuest()) {
     const { error } = await client
       .from("push_subscriptions")
       .delete()

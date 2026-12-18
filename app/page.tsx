@@ -561,8 +561,18 @@ function Conversation({
 }
 function Home() {
   const account = useRef<HTMLDialogElement>(null);
-  const { user, invalid, notice, login, logout, address, verify, reset } =
-    useAccount();
+  const {
+    user,
+    invalid,
+    notice,
+    login,
+    loginPending,
+    enterGuest,
+    logout,
+    address,
+    verify,
+    reset,
+  } = useAccount();
   const [online, setOnline] = useState(true);
   useEffect(() => installGlobalMonitoring(), []);
   useEffect(() => {
@@ -598,7 +608,7 @@ function Home() {
         </p>
       )}
       <div id="conteudo-principal">
-        {invalid ? (
+        {invalid && user !== "local" ? (
           <div className="auth-panel">
             <h1>Configuração incompleta</h1>
             <p>Confira a configuração do Supabase para entrar.</p>
@@ -660,7 +670,25 @@ function Home() {
                   placeholder="nome@exemplo.com"
                   required
                 />
-                <Button>Receber código</Button>
+                <Button disabled={loginPending}>
+                  {loginPending ? "Enviando…" : "Receber código"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={(event) => {
+                    const form = event.currentTarget.form;
+                    if (form?.reportValidity())
+                      enterGuest(String(new FormData(form).get("email")));
+                  }}
+                >
+                  Entrar só com o Gmail neste dispositivo
+                </Button>
+                <p className="auth-description">
+                  Neste modo, o Gmail não é verificado. O apelido e as conversas
+                  ficam só neste dispositivo; servidores compartilhados exigem
+                  confirmação do e-mail.
+                </p>
               </form>
             )}
             <p className="auth-notice" aria-live="polite">

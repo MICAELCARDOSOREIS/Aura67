@@ -1,10 +1,7 @@
 import type { Directory } from "../domain/community";
 import type { Message } from "../domain/chat";
-import {
-  buildExportBundle,
-  formatExportMarkdown,
-} from "../domain/export";
-import { chat, client } from "./container";
+import { buildExportBundle, formatExportMarkdown } from "../domain/export";
+import { chat, client, isLocalGuest } from "./container";
 
 function triggerDownload(content: string, filename: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -26,7 +23,7 @@ export async function exportWorkspace(
     }),
   );
   const bundle = buildExportBundle({
-    mode: client ? "remote" : "local",
+    mode: client && !isLocalGuest() ? "remote" : "local",
     directory,
     messagesByRoom: Object.fromEntries(entries),
   });

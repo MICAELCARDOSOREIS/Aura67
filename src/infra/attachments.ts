@@ -1,5 +1,5 @@
 import { formatBytes, validateAttachment } from "../domain/attachments";
-import { client } from "./container";
+import { client, isLocalGuest } from "./container";
 import { recordEvent } from "./telemetry";
 
 export type UploadedAttachment = {
@@ -15,7 +15,8 @@ export async function uploadAttachment(
   messageId: string,
 ): Promise<UploadedAttachment> {
   const meta = validateAttachment(file);
-  if (!client) throw Error("Upload de arquivos requer conta conectada");
+  if (!client || isLocalGuest())
+    throw Error("Upload de arquivos requer conta conectada");
   const start = performance.now();
   const { data, error } = await client.functions.invoke("upload", {
     body: {
@@ -40,9 +41,13 @@ export async function uploadAttachment(
     throw Error("Falha ao enviar arquivo ao R2.");
   }
   const { error: dbError } = await client.rpc("send_attachment", {
-    msg_id: messageId, channel_id: room, storage_key: data.objectKey,
+    msg_id: messageId,
+    channel_id: room,
+    storage_key: data.objectKey,
     label: `Anexo: ${meta.filename} (${formatBytes(meta.sizeBytes)})`,
-    file_name: meta.filename, content_type: meta.mimeType, bytes: meta.sizeBytes,
+    file_name: meta.filename,
+    content_type: meta.mimeType,
+    bytes: meta.sizeBytes,
   });
   if (dbError) {
     recordEvent("upload", "metadata_failed", { ok: false });
@@ -61,7 +66,7 @@ export async function uploadAttachment(
 }
 
 export async function downloadAttachment(room: string, objectKey: string) {
-  if (!client) throw Error("Conta desconectada");
+  if (!client || isLocalGuest()) throw Error("Conta desconectada");
   const { data, error } = await client.functions.invoke("upload", {
     body: { action: "get", room, objectKey },
   });

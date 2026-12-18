@@ -1,10 +1,18 @@
 import { uploadAttachment, downloadAttachment } from "../infra/attachments";
-import {drafts} from "../infra/drafts";
+import { drafts } from "../infra/drafts";
 import { recordEvent } from "../infra/telemetry";
 import { useEffect, useState, useRef } from "react";
 import { create } from "zustand";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { chat, client, watch, invalid } from "../infra/container";
+import {
+  chat,
+  client,
+  watch,
+  invalid,
+  isLocalGuest,
+  enterLocalGuest,
+  exitLocalGuest,
+} from "../infra/container";
 import type { Draft } from "../domain/chat";
 export const useRoom = create<{
   room: Draft["room"];
@@ -16,8 +24,14 @@ export function useAccount() {
   );
   const [address, setAddress] = useState("");
   const [notice, tell] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
+  const loginPendingRef = useRef(false);
   const cache = useQueryClient();
   useEffect(() => {
+    if (isLocalGuest()) {
+      set("local");
+      return;
+    }
     const sub = client?.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_OUT") {
         cache.clear();
@@ -31,6 +45,9 @@ export function useAccount() {
     return () => sub?.data.subscription.unsubscribe();
   }, [cache]);
   async function login(email: string) {
+    if (loginPendingRef.current) return;
+    loginPendingRef.current = true;
+    setLoginPending(true);
     tell("Enviando…");
     try {
       const result = await client!.auth.signInWithOtp({
@@ -40,12 +57,22 @@ export function useAccount() {
       if (!result.error) setAddress(email);
       tell(
         result.error
-          ? "Falha no envio. Confira o cadastro."
+          ? result.error.status === 429
+            ? "Limite de envio de códigos atingido. Aguarde antes de tentar novamente."
+            : "Falha no envio. Confira o cadastro."
           : "Confira o código no seu e-mail.",
       );
     } catch {
       tell("Falha de conexão. Tente novamente.");
+    } finally {
+      loginPendingRef.current = false;
+      setLoginPending(false);
     }
+  }
+  function enterGuest(email: string) {
+    const normalized = email.trim();
+    localStorage.setItem("aura1000.guest-label", normalized);
+    enterLocalGuest();
   }
   async function verify(token: string) {
     try {
@@ -64,6 +91,8 @@ export function useAccount() {
   return {
     user,
     login,
+    loginPending,
+    enterGuest,
     verify,
     address,
     reset: () => {
@@ -73,6 +102,10 @@ export function useAccount() {
     notice,
     invalid,
     logout: async () => {
+      if (isLocalGuest()) {
+        exitLocalGuest();
+        return;
+      }
       const result = await client?.auth.signOut({ scope: "local" });
       if (result?.error) tell("Falha ao sair.");
     },
@@ -124,7 +157,9 @@ export function useChat(user: string, room: Draft["room"]) {
       }
     },
     retry: 1,
-    onSettled: () => { sending.current = false; },
+    onSettled: () => {
+      sending.current = false;
+    },
     onSuccess: (_, d) => {
       draft.confirm(d.id);
       edit("");
@@ -133,11 +168,12 @@ export function useChat(user: string, room: Draft["room"]) {
     },
   });
   const upload = useMutation({
-    mutationFn: (file: File) => uploadAttachment(room, file, crypto.randomUUID()),
+    mutationFn: (file: File) =>
+      uploadAttachment(room, file, crypto.randomUUID()),
     onSuccess: () => cache.invalidateQueries({ queryKey: [user, room] }),
   });
   const download = useMutation({
-    mutationFn: async (file: {object_key:string; filename:string}) => {
+    mutationFn: async (file: { object_key: string; filename: string }) => {
       const blob = await downloadAttachment(room, file.object_key);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -171,6 +207,8 @@ export function useChat(user: string, room: Draft["room"]) {
       send.reset();
     },
     send,
-    upload, download, remove,
+    upload,
+    download,
+    remove,
   };
 }

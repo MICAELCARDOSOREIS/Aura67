@@ -1,6 +1,6 @@
 import type { ShareMode } from "../domain/call";
 import { directCall, type Device, type MediaState } from "./directCall";
-import { client } from "./container";
+import { client, isLocalGuest } from "./container";
 import type {} from "@cloudflare/realtimekit-ui";
 type SDK = typeof import("@cloudflare/realtimekit").default;
 export type CallSession = {
@@ -25,7 +25,7 @@ export async function join(
   signal: AbortSignal,
   update: (state: MediaState) => void,
 ): Promise<CallSession> {
-  if (!client) throw Error();
+  if (!client || isLocalGuest()) throw Error();
   const { data, error } = await client.functions.invoke("call", {
     body: { room },
     signal,

@@ -17,6 +17,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { Landscape } from "./Landscape";
 import { Button } from "./button";
 import { useCommunity } from "./useCommunity";
+import { isLocalGuest } from "../infra/container";
 import type { Action } from "../domain/community";
 import {
   assignableRolesFor,
@@ -47,6 +48,7 @@ export function Community({
   const [copyNotice, setCopyNotice] = useState("");
   const { data } = vm.query;
   const online = user !== "local";
+  const guest = isLocalGuest();
   function field(op: Action, label: string, target?: string) {
     const id = "community-" + op;
     return (
@@ -249,7 +251,13 @@ export function Community({
           </span>
           <div>
             <strong>{nickname}</strong>
-            <small>{online ? "Conta conectada" : "Neste navegador"}</small>
+            <small>
+              {guest
+                ? "Visitante · neste dispositivo"
+                : online
+                  ? "Conta conectada"
+                  : "Neste navegador"}
+            </small>
           </div>
           <Button
             variant="ghost"
@@ -448,6 +456,7 @@ export function Community({
         dialog={account}
         vm={vm}
         online={online}
+        guest={guest}
         logout={logout}
         nickname={data.profiles.find((p) => p.user_id === user)?.nickname ?? ""}
       />
