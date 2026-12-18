@@ -133,13 +133,14 @@
   }
 }
 /* Spotlight: pinned manual ou única tela compartilhada (sem pinned).
-   Desktop: spotlight à esquerda ocupando a altura toda do palco, demais
-   tiles numa faixa lateral de largura limitada (≤272px, e menor quando o
-   palco é baixo, via cqh do .call-stage) — nunca faixa larga cortada.
-   Mobile: spotlight em cima e faixa inferior compacta (tile ≤168px).
-   O tile do spotlight é 16:9 de verdade (largura limitada pela altura),
-   então o vídeo contain preenche sem faixas pretas desnecessárias; a
-   facecam PiP continua absoluta dentro dele. Máx. esperado: 4 tiles. */
+   Modelo da referência (estilo Discord): spotlight grande em cima, na
+   largura total do palco, e os demais participantes numa FAIXA
+   HORIZONTAL embaixo (tiles 16:9 lado a lado, altura limitada; com
+   muitos, a faixa rola na horizontal). Celular: spotlight 16:9 em
+   cima e grade de 2 colunas embaixo. O tile do spotlight é 16:9 de
+   verdade (largura limitada pela altura disponível), então o vídeo
+   contain preenche sem faixas pretas desnecessárias; a facecam PiP
+   continua absoluta dentro dele. */
 .channel-call
   .call-stage
   .direct-grid[data-count="1"]
@@ -160,123 +161,23 @@
     .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
       :has(> .video-frame[data-pinned="true"])
     ) {
-    grid-template-columns:
-      minmax(0, 1fr)
-      clamp(144px, min(272px, 26cqw, calc((100cqh - 40px) * 4 / 9)), 272px);
-    grid-template-rows: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(0, 1fr);
+    /* Linha 1: spotlight. Linha 2: faixa horizontal (altura limitada
+       pela largura do tile 16:9 e pela altura do palco). Colunas da
+       faixa com largura mínima: passando disso, rola na horizontal. */
+    --strip-height: clamp(88px, 18cqh, 152px);
+    /* --strip-count vem de directCall.ts (nº de tiles fora do spotlight):
+       uma coluna por tile da faixa; com muitos, a largura mínima faz a
+       faixa rolar na horizontal em vez de espremer/cortar. */
+    grid-template-columns: repeat(
+      var(--strip-count, 1),
+      minmax(152px, 1fr)
+    );
+    grid-template-rows: minmax(0, 1fr) var(--strip-height);
+    grid-auto-rows: var(--strip-height);
     grid-auto-flow: dense;
-  }
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="2"][data-live-count="1"]:not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns: minmax(0, 1fr) clamp(180px, min(272px, 28cqw), 272px);
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="3"][data-live-count="1"]:not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns:
-      minmax(0, 1fr)
-      clamp(160px, min(272px, 26cqw, calc((100cqh - 24px) * 8 / 9)), 272px);
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="4"]:has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="4"][data-live-count="1"]:not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns:
-      minmax(0, 1fr)
-      clamp(144px, min(272px, 26cqw, calc((100cqh - 32px) * 16 / 27)), 272px);
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-  }
-  .channel-call
-    .call-stage
-    .direct-grid:not([data-count="1"]):has(
-      > .video-frame[data-pinned="true"]
-    )
-    > .video-frame[data-pinned="true"],
-  .channel-call
-    .call-stage
-    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-      :has(> .video-frame[data-pinned="true"])
-    )
-    > .video-frame[data-live="true"] {
-    grid-column: 1;
-    grid-row: 1 / -1;
-    width: min(100%, calc((100cqh - 16px) * 16 / 9));
-    height: auto;
-    max-height: 100%;
-    aspect-ratio: 16 / 9;
-    justify-self: center;
-    align-self: center;
-  }
-  .channel-call
-    .call-stage
-    .direct-grid:has(> .video-frame[data-pinned="true"])
-    > .video-frame:not([data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-      :has(> .video-frame[data-pinned="true"])
-    )
-    > .video-frame:not([data-live="true"]) {
-    grid-column: 2;
-    grid-row: auto;
-    width: 100%;
-    height: auto;
-    max-height: 100%;
-    aspect-ratio: 16 / 9;
-    align-self: center;
-  }
-}
-@media (max-width: 760px) {
-  .channel-call
-    .call-stage
-    .direct-grid:not([data-count="1"]):has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-auto-rows: auto;
-    grid-auto-flow: dense;
-  }
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="2"][data-live-count="1"]:not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
-  .channel-call
-    .call-stage
-    .direct-grid[data-count="3"][data-live-count="1"]:not(
-      :has(> .video-frame[data-pinned="true"])
-    ) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
   }
   .channel-call
     .call-stage
@@ -292,12 +193,15 @@
     > .video-frame[data-live="true"] {
     grid-column: 1 / -1;
     grid-row: 1;
-    width: min(100%, calc(100cqh * 16 / 9));
+    width: min(100cqw, calc((100cqh - var(--strip-height) - 24px) * 16 / 9));
     height: auto;
     max-height: 100%;
     aspect-ratio: 16 / 9;
     justify-self: center;
     align-self: center;
+    /* Faixa rolando na horizontal não arrasta o spotlight junto. */
+    position: sticky;
+    left: 0;
   }
   .channel-call
     .call-stage
@@ -309,14 +213,65 @@
       :has(> .video-frame[data-pinned="true"])
     )
     > .video-frame:not([data-live="true"]) {
-    grid-column: auto;
     grid-row: 2;
+    width: min(100%, 340px);
+    height: 100%;
+    justify-self: start;
+    align-self: stretch;
+  }
+}
+@media (max-width: 760px) {
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(> .video-frame[data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    ) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+    grid-auto-rows: auto;
+    grid-auto-flow: dense;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:not([data-count="1"]):has(
+      > .video-frame[data-pinned="true"]
+    )
+    > .video-frame[data-pinned="true"],
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame[data-live="true"] {
+    grid-column: 1 / -1;
+    grid-row: 1;
     width: 100%;
-    max-width: 168px;
     height: auto;
     aspect-ratio: 16 / 9;
-    justify-self: center;
-    align-self: center;
+    justify-self: stretch;
+    align-self: start;
+  }
+  .channel-call
+    .call-stage
+    .direct-grid:has(> .video-frame[data-pinned="true"])
+    > .video-frame:not([data-pinned="true"]),
+  .channel-call
+    .call-stage
+    .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+      :has(> .video-frame[data-pinned="true"])
+    )
+    > .video-frame:not([data-live="true"]) {
+    grid-row: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    align-self: start;
   }
 }
 
@@ -344,7 +299,7 @@
   display: grid;
 }
 .channel-call .call-stage .direct-grid .video-frame[data-speaking="true"] {
-  outline: 2px solid var(--cyan, #57c8e8);
+  outline: 3px solid #23a55a;
   outline-offset: -2px;
 }
 .channel-call .call-stage .direct-grid .video-frame:focus-within {
@@ -456,6 +411,50 @@
   .video-frame:has(> .video-placeholder:not([hidden]))
   .video-name {
   display: none;
+}
+
+/* Selo AO VIVO (canto superior direito) e microfone cortado (junto ao
+   nome, canto inferior esquerdo), como na referência. */
+.channel-call .call-stage .direct-grid .video-live-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #da373c;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+.channel-call .call-stage .direct-grid .video-live-badge[hidden],
+.channel-call .call-stage .direct-grid .video-muted[hidden] {
+  display: none;
+}
+.channel-call .call-stage .direct-grid .video-muted {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+  color: #f23f42;
+  pointer-events: none;
+}
+/* Com ícone de mudo visível, o nome desloca para a direita dele. */
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame:has(> .video-muted:not([hidden]))
+  .video-name {
+  left: 40px;
+  max-width: calc(100% - 48px);
 }
 
 /* Ações do tile: destacar (esquerda) e girar transmissão (direita). */
@@ -663,6 +662,37 @@
   }
 }
 
+/* Controles em pílula escura centralizada (referência), sair vermelho
+   separado à direita; no celular vira barra flutuante arredondada. */
+.channel-call .call-player .call-controls-bar {
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  background: rgb(30 31 34 / 96%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+.channel-call .call-player .call-controls-bar button {
+  border-radius: 999px;
+}
+.channel-call .call-player .call-controls-bar .call-leave {
+  margin-left: 10px;
+  background: #da373c;
+  color: #fff;
+  font-weight: 700;
+}
+.channel-call .call-player .call-controls-bar .call-leave:hover:not(:disabled) {
+  background: #a12828;
+}
+@media (max-width: 760px) {
+  .channel-call .call-player .call-controls-bar {
+    border-radius: 28px;
+    padding: 8px;
+  }
+  .channel-call .call-player .call-controls-bar .call-leave {
+    margin-left: 4px;
+  }
+}
+
 .server-action {
   padding: 16px;
   border: 1px solid var(--line);
@@ -842,8 +872,8 @@
   padding: 8px max(8px, env(safe-area-inset-right, 0px))
     calc(8px + env(safe-area-inset-bottom, 0px))
     max(8px, env(safe-area-inset-left, 0px));
-  border-top: 1px solid rgb(255 255 255 / 12%);
-  background: rgb(8 9 12 / 96%);
+  border-top: 0;
+  background: transparent;
 }
 .channel-call[data-active="true"] .call-player .call-controls > div {
   max-width: 100%;

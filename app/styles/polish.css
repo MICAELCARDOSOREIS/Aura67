@@ -45,8 +45,7 @@
   overflow-wrap: anywhere;
 }
 .voice-list [data-speaking="true"] {
-  border-color: var(--success);
-  color: var(--success);
+  border-color: transparent;
 }
 .voice-list b {
   background: #be233c;
@@ -59,6 +58,54 @@
   display: block;
   width: 100%;
   accent-color: #93a3ff;
+}
+.voice-list .voice-list-title {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.voice-list .voice-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.voice-list .voice-member:hover {
+  background: rgb(255 255 255 / 6%);
+}
+.voice-list .voice-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #5b5bd6, #57c8e8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.voice-list .voice-member[data-speaking="true"] .voice-avatar {
+  box-shadow: 0 0 0 2px #23a55a;
+}
+.voice-list .voice-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-list .voice-member svg {
+  flex: none;
+  color: var(--muted);
+}
+.voice-list .voice-member input {
+  flex-basis: 100%;
 }
 .avatar[data-presence] {
   position: relative;

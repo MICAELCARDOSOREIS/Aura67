@@ -46,6 +46,7 @@ export type MediaState = {
     live: boolean;
     /** Câmera do participante ligada (facecam quando também compartilha). */
     video?: boolean;
+    audio?: boolean;
     speaking: boolean;
     role?: CallRole;
     volume: (value: number) => void;
@@ -88,9 +89,6 @@ export async function directCall(
   const socket = new WebSocket(gateway, ["aura67", token]);
   const ui = document.createElement("div");
   ui.className = "direct-grid";
-  // A grade se distribui por contagem (CSS em app/styles/call.css):
-  // 1 tile por participante, sempre — câmera desligada vira placeholder
-  // dentro do próprio tile, nunca um segundo cartão nem tile sumido.
   ui.setAttribute("data-count", "1");
   ui.setAttribute("data-live-count", "0");
   type Tile = {
@@ -101,14 +99,13 @@ export async function directCall(
     setPlaceholder: (visible: boolean, state: string) => void;
     setLive: (live: boolean) => void;
     setSpeaking: (speaking: boolean) => void;
+    setMuted: (muted: boolean) => void;
     setPinned: (pinned: boolean) => void;
     /** Câmera em PiP sobre a tela; track nula/oculto quando não há facecam. */
     setFacecam: (track: MediaStreamTrack | null, label: string) => void;
   };
   const tiles: Tile[] = [];
   let pinnedTile: Tile | undefined;
-  // PiP da facecam: posição/tamanho compartilhados por todos os tiles e
-  // persistidos localmente (só preferência visual, nenhum dado de mídia).
   const pipStorageKey = "aura67:facecam-pip";
   let pipPosition = parseFacecamPip(
     (() => {
@@ -154,8 +151,6 @@ export async function directCall(
     frame.setAttribute("data-live", "false");
     frame.setAttribute("data-pinned", "false");
     frame.setAttribute("data-speaking", "false");
-    // Placeholder estruturado (avatar + nome + estado). Atualizar só os
-    // nós filhos: textContent no placeholder apagava o avatar.
     const placeholder = document.createElement("div");
     placeholder.className = "video-placeholder";
     placeholder.setAttribute("aria-live", "polite");
@@ -168,19 +163,21 @@ export async function directCall(
     stateEl.className = "video-placeholder-state";
     stateEl.textContent = "Câmera desligada";
     placeholder.append(avatar, nameEl, stateEl);
-    // Etiqueta sobre o vídeo (some quando o placeholder está visível).
     const chip = document.createElement("span");
     chip.className = "video-name";
     chip.setAttribute("aria-hidden", "true");
+    const liveBadge = document.createElement("span");
+    liveBadge.className = "video-live-badge"; liveBadge.textContent = "AO VIVO";
+    liveBadge.hidden = true; liveBadge.setAttribute("aria-hidden", "true");
+    const mutedIcon = document.createElement("span");
+    mutedIcon.className = "video-muted"; mutedIcon.hidden = true;
+    mutedIcon.title = "Microfone desligado";
+    mutedIcon.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="2" x2="22" y1="2" y2="22"/><path d="M12 19v3"/></svg>';
     const pinButton = document.createElement("button");
     pinButton.type = "button";
     pinButton.className = "pin-stream";
     pinButton.textContent = "Destacar";
     pinButton.setAttribute("aria-pressed", "false");
-    // PiP da facecam (câmera sobre a tela): arrastável por mouse/toque,
-    // toque sem arrastar alterna o canto, alça no canto redimensiona e
-    // o teclado move (setas), alterna o canto (Enter/Espaço) e
-    // redimensiona (+/-). Começa oculto; setFacecam controla a exibição.
     const pip = document.createElement("div");
     pip.className = "facecam-pip";
     pip.hidden = true;
@@ -220,7 +217,7 @@ export async function directCall(
     const updateLabels = () => {
       avatar.textContent = (Array.from(name.trim())[0] ?? "?").toUpperCase();
       nameEl.textContent = name;
-      chip.textContent = live ? `${name} · AO VIVO` : name;
+      chip.textContent = name;
       video.setAttribute(
         "aria-label",
         local
@@ -270,6 +267,7 @@ export async function directCall(
       },
       setLive: (next) => {
         live = next;
+        liveBadge.hidden = !next;
         frame.setAttribute("data-live", String(next));
         if (next) video.setAttribute("data-live", "");
         else video.removeAttribute?.("data-live");
@@ -277,6 +275,7 @@ export async function directCall(
       },
       setSpeaking: (next) =>
         frame.setAttribute("data-speaking", String(next)),
+      setMuted: (next) => { mutedIcon.hidden = !next; },
       setPinned: (next) => {
         pinned = next;
         frame.setAttribute("data-pinned", String(next));
@@ -292,7 +291,6 @@ export async function directCall(
       for (const item of tiles) item.setPinned(item === next);
     };
     video.onclick = togglePin;
-    // O placeholder cobre o vídeo: sem isto, tile sem câmera não destacava.
     placeholder.onclick = togglePin;
     pinButton.onclick = (event) => {
       event.stopPropagation();
@@ -368,7 +366,6 @@ export async function directCall(
     pip.onpointercancel = pipPointerEnd;
     pip.onclick = (event) => {
       event.stopPropagation();
-      // Clique sintético (tecnologia assistiva) sem pointer: alterna o canto.
       if (suppressPipClick) {
         suppressPipClick = false;
         return;
@@ -396,7 +393,7 @@ export async function directCall(
       event.stopPropagation();
     };
     updateLabels();
-    const extras: HTMLElement[] = [chip, pinButton, pip];
+    const extras: HTMLElement[] = [chip, liveBadge, mutedIcon, pinButton, pip];
     if (!local) {
       const rotate = document.createElement("button");
       rotate.type = "button";
@@ -433,6 +430,7 @@ export async function directCall(
     role: CallRole;
     live: boolean;
     videoOn: boolean;
+    audioOn: boolean;
     speaking: boolean;
     pc: RTCPeerConnection;
     view: HTMLVideoElement;
@@ -474,6 +472,7 @@ export async function directCall(
           role,
           live: !!tracks.screen,
           video: !!tracks.video,
+          audio: !!tracks.audio,
           speaking,
         }));
   }
@@ -547,8 +546,14 @@ export async function directCall(
           [...peers.values()].filter((peer) => peer.live).length,
       ),
     );
+    ui.style?.setProperty?.("--strip-count", String(Math.max(1, peers.size)));
     localTile.setSpeaking(speaking);
-    for (const peer of peers.values()) peer.tile.setSpeaking(peer.speaking);
+    localTile.setMuted(!tracks.audio);
+    localTile.setLive(!!tracks.screen);
+    for (const peer of peers.values()) {
+      peer.tile.setSpeaking(peer.speaking);
+      peer.tile.setMuted(!peer.audioOn);
+    }
     update({
       audio: !!tracks.audio,
       video: !!tracks.video,
@@ -568,6 +573,7 @@ export async function directCall(
         name: p.name,
         live: p.live,
         video: p.videoOn,
+        audio: p.audioOn,
         role: p.role,
         speaking: p.speaking,
         volume: (v: number) => {
@@ -608,9 +614,6 @@ export async function directCall(
     ui.remove();
     socket.close();
   }
-  // Economia celular: ocultar reduz o degrau (camada no adaptiveCall) e
-  // pausa só a prévia local; voltar restaura. Vídeo remoto não pausa: o
-  // mesmo elemento carrega o áudio, que nunca pausa por visibilidade.
   const onVisibility = () => {
     hidden = document.hidden === true || document.visibilityState === "hidden";
     if (hidden) preview.pause?.();
@@ -683,8 +686,6 @@ export async function directCall(
   async function ensureFacecamSender(id: string, peer: Peer) {
     const { facecam } = selectVideoTracks(tracks.screen, tracks.video);
     if (audience || !facecam) return;
-    // Respondendo à oferta inicial: nunca m-line extra na resposta —
-    // cria o segundo fluxo logo após responder, via renegociação.
     if (!peer.facecam && !peer.initialSent && peer.polite) {
       peer.pendingRenegotiation = true;
       return;
@@ -727,8 +728,6 @@ export async function directCall(
       [...peers.entries()].flatMap(([id, p]) => [
         p.audio.replaceTrack(sound()).catch(() => {}),
         p.video.replaceTrack(image ?? null).catch(() => {}),
-        // Facecam: cria o segundo fluxo se preciso, senão só troca a track
-        // (null quando tela ou câmera desligam — sem renegociar).
         facecam
           ? ensureFacecamSender(id, p)
           : (p.facecam?.replaceTrack(null).catch(() => {}) ??
@@ -817,7 +816,6 @@ export async function directCall(
       throw err;
     }
   }
-  // Degrau adaptativo + tetos (usuário/audiência/facecam) no adaptiveCall.
   async function constrainSenders(_settings: StreamSettings) {
     await Promise.allSettled([...peers.values()].map((peer) => peer.adaptive?.refresh()));
   }
@@ -1003,6 +1001,7 @@ export async function directCall(
           view.style.transform = "";
         }
         p.videoOn = state.video === true;
+        p.audioOn = state.audio === true;
         if (audience && p.live && pinnedTile !== p.tile) {
           pinnedTile = p.tile;
           for (const item of tiles) item.setPinned(item === p.tile);
@@ -1030,6 +1029,7 @@ export async function directCall(
       role: peerRole,
       live: resume?.live ?? false,
       videoOn: resume?.videoOn ?? false,
+      audioOn: false,
       speaking: resume?.speaking ?? false,
       reconnectStatus: resume ? "reconectando" : undefined,
       connectionReason: resume ? "Reconectando à sala mantendo a live aberta." : undefined,

@@ -107,13 +107,29 @@ export function Call({
         vm.ready &&
         createPortal(
           <>
-            <strong>Voz · {title}</strong>
-            <div data-speaking={vm.media.speaking}>
-              {nickname} {vm.media.screen && <b>AO VIVO</b>}
+            <strong className="voice-list-title">Voz · {title}</strong>
+            <div className="voice-member" data-speaking={vm.media.speaking}>
+              <span className="voice-avatar" aria-hidden="true">
+                {Array.from(nickname)[0]?.toUpperCase()}
+              </span>
+              <span className="voice-name">{nickname}</span>
+              {vm.media.video && <Video size={15} aria-label="Câmera ligada" />}
+              {!vm.media.audio && (
+                <MicOff size={15} aria-label="Microfone desligado" />
+              )}
+              {vm.media.screen && <b>LIVE</b>}
             </div>
             {vm.media.participants?.map((p) => (
-              <div key={p.id} data-speaking={p.speaking}>
-                {p.name} {p.live && <b>AO VIVO</b>}
+              <div className="voice-member" key={p.id} data-speaking={p.speaking}>
+                <span className="voice-avatar" aria-hidden="true">
+                  {Array.from(p.name)[0]?.toUpperCase()}
+                </span>
+                <span className="voice-name">{p.name}</span>
+                {p.video && <Video size={15} aria-label="Câmera ligada" />}
+                {!p.audio && (
+                  <MicOff size={15} aria-label="Microfone desligado" />
+                )}
+                {p.live && <b>LIVE</b>}
                 <input
                   aria-label={"Volume de " + p.name}
                   type="range"
@@ -538,7 +554,7 @@ export function Call({
               )}
               <Button
                 variant="ghost"
-                className="min-h-12 min-w-12 px-4"
+                className="call-leave min-h-12 min-w-12 px-4"
                 ref={leaveButton}
                 aria-label={vm.audience ? "Sair da audiência" : "Sair da chamada"}
                 onClick={leave}

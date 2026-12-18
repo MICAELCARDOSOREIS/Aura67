@@ -97,6 +97,7 @@ export async function join(
         name: participant.name,
         live: participant.screenShareEnabled,
         video: participant.videoEnabled,
+        audio: participant.audioEnabled,
         speaking: false,
         volume: () => {},
       })),

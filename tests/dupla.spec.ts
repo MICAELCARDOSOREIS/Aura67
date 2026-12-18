@@ -120,7 +120,7 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
   await a.click("Desligar microfone");
   await a.click("Entrar ao vivo");
   await a.click("Escolher jogo e transmitir");
-  await expect(list).toContainText("AO VIVO");
+  await expect(list).toContainText("LIVE");
   await expect(a.page.getByText(/Áudio do jogo ativo/)).toBeVisible();
   await b.page
     .getByRole("button", { name: "jogos", exact: true })
@@ -175,7 +175,7 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
     )
     .toBeGreaterThan(10);
   await a.click("Parar transmissão");
-  await expect(list).not.toContainText("AO VIVO");
+  await expect(list).not.toContainText("LIVE");
   await expect(video).not.toHaveAttribute("data-angle", "90");
   await expect(b.page.locator(".rotate-stream")).toBeHidden();
   await a.click("Sair da chamada");
