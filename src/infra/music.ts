@@ -1,12 +1,12 @@
 import { empty, updateQueue, type Queue } from "../domain/music";
-import { client, isLocalGuest } from "./container";
+import { client } from "./container";
 export function playlist(room: string) {
   const key = "aura.music." + room;
   const local = (): Queue =>
     JSON.parse(localStorage.getItem(key) ?? "null") ?? empty;
   return {
     async load(): Promise<Queue> {
-      if (!client || isLocalGuest()) return local();
+      if (!client) return local();
       const { data, error } = await client
         .from("music")
         .select("*")
@@ -16,7 +16,7 @@ export function playlist(room: string) {
       return data ?? empty;
     },
     async change(action: string | number) {
-      if (!client || isLocalGuest()) {
+      if (!client) {
         const save = () =>
           localStorage.setItem(
             key,
@@ -34,7 +34,7 @@ export function playlist(room: string) {
       if (error) throw error;
     },
     watch(refresh: () => void) {
-      if (!client || isLocalGuest()) {
+      if (!client) {
         window.addEventListener("storage", refresh);
         return () => window.removeEventListener("storage", refresh);
       }

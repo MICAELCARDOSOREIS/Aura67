@@ -11,7 +11,12 @@ import {
 } from "lucide-react";
 import { Button } from "./button";
 import { join, type CallSession } from "../infra/call";
-import { idleMedia, type Device } from "../infra/directCall";
+import {
+  idleMedia,
+  type Device,
+  type StreamQuality,
+  type StreamSettings,
+} from "../infra/directCall";
 import { recordEvent } from "../infra/telemetry";
 import {
   confirmConsent,
@@ -47,7 +52,7 @@ function useCall(room: string) {
       if (!state.screen) {
         setConsent((c) => (c.phase === "sharing" ? revokeConsent() : c));
         tell(state.error ?? "");
-      }
+      } else if (state.error) tell(state.error);
     })
       .then((callSession) => {
         if (!controller.signal.aborted) {
@@ -78,11 +83,7 @@ function useCall(room: string) {
       if (current !== session.current) return;
       setConsent(granted);
       recordEvent("call_consent", "screen_share_started", { ok: true });
-      tell(
-        mode === "game"
-          ? "Jogo ao vivo neste canal."
-          : "Compartilhando tela com este canal.",
-      );
+      tell("");
     } catch {
       if (current !== session.current) return;
       setConsent(revokeConsent());
@@ -103,7 +104,7 @@ function useCall(room: string) {
     }
     setConsent(revokeConsent());
     recordEvent("call_consent", "screen_share_stopped", { ok: true });
-    tell("Compartilhamento de tela encerrado.");
+    tell("");
   }
   return {
     dialog,
@@ -114,6 +115,7 @@ function useCall(room: string) {
     busy,
     media,
     direct: ready && !!session.current?.toggle,
+    canSetStreamSettings: ready && !!session.current?.setStreamSettings,
     choice,
     choose,
     game: mode === "game",
@@ -131,7 +133,23 @@ function useCall(room: string) {
         setBusy(false);
       }
     },
+    setStreamSettings: async (settings: StreamSettings) => {
+      setBusy(true);
+      try {
+        await session.current?.setStreamSettings(settings);
+        tell("");
+      } catch {
+        tell("Não foi possível aplicar essa qualidade. Tente uma opção menor.");
+      } finally {
+        setBusy(false);
+      }
+    },
     consent,
+    title: !active
+      ? "Chamada"
+      : consent.phase === "sharing"
+        ? mode === "game" ? "Jogo ao vivo" : "Tela compartilhada"
+        : choice === "game" ? "Go Live" : choice === "screen" ? "Compartilhamento de tela" : "Chamada",
     askScreenShare: (next: ShareMode) => {
       setMode(next);
       setConsent((c) => requestConsent(c));
@@ -170,7 +188,7 @@ export function Call({ room }: { room: string }) {
         <div className="call-dialog-head">
           <div>
             <p className="eyebrow">Conversa ao vivo</p>
-            <h2 id="call-dialog-title">Chamada</h2>
+            <h2 id="call-dialog-title">{vm.title}</h2>
           </div>
           <div className="conversation-actions">
             {vm.ready && vm.consent.phase === "idle" && (
@@ -269,9 +287,55 @@ export function Call({ room }: { room: string }) {
             </Button>
             <span>
               {vm.media.peers
-                ? `${vm.media.peers + 1} na sala`
+                ? `${vm.media.peers} ${vm.media.peers === 1 ? "pessoa" : "pessoas"} na sala`
                 : "Aguardando participantes"}
+              {vm.media.peers > 0 && ` · ${
+                vm.media.connection === "connected" ? "Conexão ativa" :
+                vm.media.connection === "reconnecting" ? "Reconectando…" :
+                "Conectando…"
+              }`}
             </span>
+          </div>
+        )}
+        {vm.canSetStreamSettings && vm.consent.phase === "sharing" && (
+          <div className="stream-settings">
+            <label>
+              Qualidade
+              <select
+                aria-label="Qualidade da transmissão"
+                disabled={vm.busy}
+                value={vm.media.quality}
+                onChange={(event) =>
+                  void vm.setStreamSettings({
+                    quality: event.target.value as StreamQuality,
+                    fps: vm.media.fps,
+                  })
+                }
+              >
+                <option value="480p">480p · econômica</option>
+                <option value="720p">720p · recomendada</option>
+                <option value="1080p">1080p · alta</option>
+              </select>
+            </label>
+            <label>
+              FPS
+              <select
+                aria-label="FPS da transmissão"
+                disabled={vm.busy}
+                value={vm.media.fps}
+                onChange={(event) =>
+                  void vm.setStreamSettings({
+                    quality: vm.media.quality,
+                    fps: Number(event.target.value) as StreamSettings["fps"],
+                  })
+                }
+              >
+                <option value={15}>15 FPS</option>
+                <option value={30}>30 FPS</option>
+                <option value={60}>60 FPS</option>
+              </select>
+            </label>
+            <small>Limites máximos; navegador e rede podem reduzir.</small>
           </div>
         )}
         {vm.ready && vm.consent.phase === "awaiting_consent" && (
@@ -314,9 +378,24 @@ export function Call({ room }: { room: string }) {
             </div>
           </div>
         )}
-        <p className="call-notice" role="status">
-          {vm.notice}
-        </p>
+        {vm.consent.phase === "sharing" && (
+          <section className="live-status" aria-live="polite">
+            <span className="live-status-dot" aria-hidden="true" />
+            <div>
+              <strong>{vm.game ? "Jogo ao vivo" : "Tela compartilhada"}</strong>
+              <p>
+                {vm.media.source ? `Origem: ${vm.media.source}. ` : "A origem foi escolhida no seletor do navegador. "}
+                Ao vivo para os participantes deste canal. Áudio do jogo/sistema não é transmitido.
+              </p>
+            </div>
+            {vm.media.connection !== "connected" && vm.media.peers > 0 && (
+              <span className="live-connection">
+                {vm.media.connection === "reconnecting" ? "Reconectando…" : "Conectando…"}
+              </span>
+            )}
+          </section>
+        )}
+        <p className="call-notice" role="status">{vm.notice}</p>
         <div hidden={!vm.active} ref={vm.mount} className="call-stage" />
       </dialog>
     </>

@@ -9,9 +9,6 @@ import {
   client,
   watch,
   invalid,
-  isLocalGuest,
-  enterLocalGuest,
-  exitLocalGuest,
 } from "../infra/container";
 import type { Draft } from "../domain/chat";
 export const useRoom = create<{
@@ -28,10 +25,6 @@ export function useAccount() {
   const loginPendingRef = useRef(false);
   const cache = useQueryClient();
   useEffect(() => {
-    if (isLocalGuest()) {
-      set("local");
-      return;
-    }
     const sub = client?.auth.onAuthStateChange((event, s) => {
       if (event === "SIGNED_OUT") {
         cache.clear();
@@ -69,11 +62,6 @@ export function useAccount() {
       setLoginPending(false);
     }
   }
-  function enterGuest(email: string) {
-    const normalized = email.trim();
-    localStorage.setItem("aura1000.guest-label", normalized);
-    enterLocalGuest();
-  }
   async function verify(token: string) {
     try {
       const { error } = await client!.auth.verifyOtp({
@@ -92,7 +80,6 @@ export function useAccount() {
     user,
     login,
     loginPending,
-    enterGuest,
     verify,
     address,
     reset: () => {
@@ -102,10 +89,6 @@ export function useAccount() {
     notice,
     invalid,
     logout: async () => {
-      if (isLocalGuest()) {
-        exitLocalGuest();
-        return;
-      }
       const result = await client?.auth.signOut({ scope: "local" });
       if (result?.error) tell("Falha ao sair.");
     },

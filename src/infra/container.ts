@@ -9,26 +9,10 @@ import { local } from "./local";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const invalid = Boolean(url) !== Boolean(key);
-export const client = url && key ? createClient(url, key) : null;
-const guestKey = "aura1000.local-guest";
-export function isLocalGuest() {
-  try {
-    return (
-      typeof window !== "undefined" && localStorage.getItem(guestKey) !== null
-    );
-  } catch {
-    return false;
-  }
-}
-export function enterLocalGuest() {
-  localStorage.setItem(guestKey, "1");
-  window.location.reload();
-}
-export function exitLocalGuest() {
-  localStorage.removeItem(guestKey);
-  localStorage.removeItem("aura1000.guest-label");
-  window.location.reload();
-}
+export const client =
+  url && key
+    ? createClient(url, key, { auth: { persistSession: false } })
+    : null;
 const remote = {
   async save(d: Draft) {
     const { error } = await client!
@@ -81,11 +65,11 @@ const remote = {
     };
   },
 };
+const source = client ? remote : local;
 const repository: Repository = {
-  save: (d) => (client && !isLocalGuest() ? remote : local).save(d),
-  list: (room) => (client && !isLocalGuest() ? remote : local).list(room),
-  remove: (id) => (client && !isLocalGuest() ? remote : local).remove(id),
+  save: (d) => source.save(d),
+  list: (room) => source.list(room),
+  remove: (id) => source.remove(id),
 };
 export const chat = new Chat(repository);
-export const watch = (room: string, refresh: () => void) =>
-  (client && !isLocalGuest() ? remote : local).watch(room, refresh);
+export const watch = source.watch;

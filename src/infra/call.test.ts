@@ -48,6 +48,7 @@ it("autoriza sinalização temporária só após validar a associação ao canal
   const env: Record<string, string> = {
     CALL_GATEWAY: "wss://sala.test",
     CALL_SIGNING_KEY: "segredo",
+    CALL_DIRECT_ONLY: "true",
     SUPABASE_URL: config.SUPABASE_URL,
   };
   const r = await handle(request(), (k: string) => env[k], send);

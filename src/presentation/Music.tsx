@@ -19,7 +19,13 @@ function useMusic(room: string, user: string) {
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<MusicSearchResult[]>([]);
   const [failed, setFailed] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const player = useRef<{
+    key: string;
+    room: string;
+    cleanup: () => void;
+  } | null>(null);
   const search = useMutation({
     mutationFn: (q: string) => searchYouTube(q),
     onSuccess: (items) => setResults(items),
@@ -42,18 +48,56 @@ function useMusic(room: string, user: string) {
   const { started, revision = 0, videos = [] } = query.data ?? {};
   const first = videos[0];
   useEffect(() => {
-    setFailed(false);
-    if (first && started && ref.current)
-      return mountPlayer(
-        ref.current,
-        first,
-        started,
-        () => mutate(revision),
-        () => setFailed(true),
+    if (!first || !started) {
+      if (player.current?.room === room) {
+        player.current.cleanup();
+        player.current = null;
+        setPlaying(false);
+      }
+      return;
+    }
+    const playerKey = `${room}:${first}:${started}`;
+    if (player.current?.key === playerKey || !ref.current) return;
+    const start = (
+      id: string,
+      startedAt: string,
+      expectedRevision: number,
+    ) => {
+      const nextKey = `${room}:${id}:${startedAt}`;
+      if (player.current?.key === nextKey || !ref.current) return;
+      player.current?.cleanup();
+      setFailed(false);
+      const cleanup = mountPlayer(ref.current, id, startedAt, () => {
+        void repo.change(expectedRevision).then(async () => {
+          await cache.invalidateQueries({ queryKey: key });
+          const next = await repo.load();
+          const nextTrack = next.videos[0];
+          if (nextTrack && next.started) {
+            start(nextTrack, next.started, next.revision);
+          } else {
+            player.current?.cleanup();
+            player.current = null;
+            setPlaying(false);
+          }
+        }).catch(() => setFailed(true));
+      },
+      () => setFailed(true),
       );
-  }, [first, started, revision, mutate]);
+      player.current = { key: nextKey, room, cleanup };
+      setPlaying(true);
+    };
+    start(first, started, revision);
+  }, [first, started, revision, mutate, room]);
+  useEffect(
+    () => () => {
+      player.current?.cleanup();
+      player.current = null;
+    },
+    [],
+  );
   return {
     ref,
+    playing,
     link,
     setLink,
     term,
@@ -73,10 +117,32 @@ function useMusic(room: string, user: string) {
     loading: query.isPending,
   };
 }
-function Queue({ room, user }: { room: string; user: string }) {
+function Queue({
+  room,
+  user,
+  open,
+}: {
+  room: string;
+  user: string;
+  open: boolean;
+}) {
   const m = useMusic(room, user);
   return (
-    <div className="queue" id={`music-queue-${room}`}>
+    <>
+      <div
+        className="music-dock"
+        hidden={!m.playing}
+        aria-label="Música tocando"
+      >
+        <span className="music-dock-title">Música tocando</span>
+        <div ref={m.ref} />
+      </div>
+      <div
+        className="queue music-queue"
+        id={`music-queue-${room}`}
+        data-open={open}
+        aria-hidden={!open}
+      >
       <h2>Fila de música</h2>
       {user !== "local" && (
         <form
@@ -148,7 +214,6 @@ function Queue({ room, user }: { room: string; user: string }) {
         <p role="alert">Confira o link, a conexão e o limite de 50 vídeos.</p>
       )}
       {m.unavailable && <p role="alert">Fila indisponível.</p>}
-      <div ref={m.ref} />
       {m.failed && (
         <p role="alert">Vídeo indisponível. Avance para o próximo.</p>
       )}
@@ -176,34 +241,43 @@ function Queue({ room, user }: { room: string; user: string }) {
           A fila está vazia. Adicione um vídeo para começar.
         </p>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 export function Music({
+  room,
   open,
   toggle,
-  ...props
 }: {
   room: string;
-  user: string;
   open: boolean;
   toggle: () => void;
 }) {
   return (
-    <div className="music">
-      <Button
-        className="music-toggle"
-        variant="ghost"
-        aria-expanded={open}
-        aria-label={open ? "Fechar fila de música" : "Abrir fila de música"}
-        aria-controls={open ? `music-queue-${props.room}` : undefined}
-        title="Fila de música"
-        onClick={toggle}
-      >
-        <Music2 size={16} />
-        {open ? "Fechar fila" : "Fila de música"}
-      </Button>
-      {open && <Queue {...props} />}
-    </div>
+    <Button
+      className="music-toggle"
+      variant="ghost"
+      aria-expanded={open}
+      aria-label={open ? "Fechar fila de música" : "Abrir fila de música"}
+      aria-controls={`music-queue-${room}`}
+      title="Fila de música"
+      onClick={toggle}
+    >
+      <Music2 size={16} />
+      {open ? "Fechar fila" : "Fila de música"}
+    </Button>
   );
+}
+
+export function MusicQueue({
+  room,
+  user,
+  open,
+}: {
+  room: string;
+  user: string;
+  open: boolean;
+}) {
+  return <Queue room={room} user={user} open={open} />;
 }

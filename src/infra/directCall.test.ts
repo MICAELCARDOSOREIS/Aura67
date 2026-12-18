@@ -4,7 +4,7 @@ import { directCall } from "./directCall";
 afterEach(() => vi.unstubAllGlobals());
 
 it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async () => {
-  const track = () => ({ stop: vi.fn(), contentHint: "" });
+  const track = () => ({ stop: vi.fn(), applyConstraints: vi.fn(), contentHint: "" });
   const game = track(),
     screen = track();
   const capture = vi
@@ -48,6 +48,17 @@ it("prioriza movimento no Go Live e encerra as capturas ao parar e sair", async 
     video: { displaySurface: "window", frameRate: { ideal: 60 } },
   });
   expect(game.contentHint).toBe("motion");
+  expect(game.applyConstraints).toHaveBeenCalledWith({
+    width: { max: 1280 },
+    height: { max: 720 },
+    frameRate: { ideal: 30, max: 30 },
+  });
+  await room.setStreamSettings?.({ quality: "1080p", fps: 60 });
+  expect(game.applyConstraints).toHaveBeenLastCalledWith({
+    width: { max: 1920 },
+    height: { max: 1080 },
+    frameRate: { ideal: 60, max: 60 },
+  });
   await room.stopScreenShare();
   expect(game.stop).toHaveBeenCalledOnce();
   await room.startScreenShare("screen");

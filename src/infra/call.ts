@@ -1,11 +1,19 @@
 import type { ShareMode } from "../domain/call";
-import { directCall, type Device, type MediaState } from "./directCall";
-import { client, isLocalGuest } from "./container";
+import {
+  directCall,
+  constrainStreamTrack,
+  idleMedia,
+  type Device,
+  type MediaState,
+  type StreamSettings,
+} from "./directCall";
+import { client } from "./container";
 import type {} from "@cloudflare/realtimekit-ui";
 type SDK = typeof import("@cloudflare/realtimekit").default;
 export type CallSession = {
   ui: HTMLElement;
   toggle?: (device: Device, enabled: boolean) => Promise<void>;
+  setStreamSettings: (settings: StreamSettings) => Promise<void>;
   startScreenShare: (mode: ShareMode) => Promise<void>;
   stopScreenShare: () => Promise<void>;
 };
@@ -25,7 +33,7 @@ export async function join(
   signal: AbortSignal,
   update: (state: MediaState) => void,
 ): Promise<CallSession> {
-  if (!client || isLocalGuest()) throw Error();
+  if (!client) throw Error();
   const { data, error } = await client.functions.invoke("call", {
     body: { room },
     signal,
@@ -40,7 +48,13 @@ export async function join(
   signal.throwIfAborted();
   const meeting = await sdk.init({
     authToken: data.token,
-    defaults: { audio: false, video: false },
+    defaults: {
+      audio: false,
+      video: false,
+      mediaConfiguration: {
+        audio: { echoCancellation: true, noiseSupression: true, autoGainControl: true },
+      },
+    },
   });
   const ui = document.createElement("rtk-meeting");
   const stopScreenShare = async () => {
@@ -50,7 +64,12 @@ export async function join(
   };
   const onShare = ({ screenShareEnabled }: { screenShareEnabled: boolean }) => {
     if (!signal.aborted && !screenShareEnabled)
-      update({ audio: false, video: false, screen: false, peers: 0 });
+      update({
+        ...idleMedia,
+        audio: false,
+        video: false,
+        screen: false,
+      });
   };
   meeting.self.on("screenShareUpdate", onShare);
   const close = () => {
@@ -80,11 +99,25 @@ export async function join(
       }
       await meeting.self.enableScreenShare();
       const track = meeting.self.screenShareTracks?.video;
-      if (track && mode === "game") track.contentHint = "motion";
+      if (track) {
+        if (mode === "game") track.contentHint = "motion";
+        update({ ...idleMedia, screen: true });
+      }
       if (signal.aborted) {
         await stopScreenShare();
         signal.throwIfAborted();
       }
+    },
+    setStreamSettings: async (settings) => {
+      const track = meeting.self?.screenShareTracks?.video;
+      if (!track) throw Error("Faixa de transmissão indisponível");
+      await constrainStreamTrack(track, settings);
+      update({
+        ...idleMedia,
+        screen: true,
+        quality: settings.quality,
+        fps: settings.fps,
+      });
     },
     stopScreenShare,
   };

@@ -37,6 +37,8 @@ function Conversation({
   canModerate,
   members,
   direct,
+  musicOpen,
+  toggleMusic,
 }: {
   title: string;
   nickname: string;
@@ -45,12 +47,14 @@ function Conversation({
   canModerate: boolean;
   members: { id: string; name: string }[];
   direct: boolean;
+  musicOpen: boolean;
+  toggleMusic: () => void;
 }) {
   const { query, text, edit, send, submit, remove, upload, download } = useChat(
     user,
     room,
   );
-  const [panel, setPanel] = useState<"music" | "members" | null>(null);
+  const [panel, setPanel] = useState<"members" | null>(null);
   const showMembers = panel === "members";
   const [copied, setCopied] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
@@ -67,7 +71,7 @@ function Conversation({
       if (e.key === "Escape" && panel) {
         actions.current
           ?.querySelector<HTMLButtonElement>(
-            panel === "music" ? ".music-toggle" : "[aria-pressed]",
+            "[aria-pressed]",
           )
           ?.focus();
         setPanel(null);
@@ -126,10 +130,9 @@ function Conversation({
         <div className="conversation-actions" ref={actions}>
           {user !== "local" && <Call room={room} />}
           <Music
-            user={user}
             room={room}
-            open={panel === "music"}
-            toggle={() => setPanel(panel === "music" ? null : "music")}
+            open={musicOpen}
+            toggle={toggleMusic}
           />
           {!direct && (
             <Button
@@ -567,7 +570,6 @@ function Home() {
     notice,
     login,
     loginPending,
-    enterGuest,
     logout,
     address,
     verify,
@@ -624,7 +626,7 @@ function Home() {
             <p className="auth-description">
               {address
                 ? "Digite o código para entrar na sua conta."
-                : "Entre para conversar com sua comunidade."}
+                : "Informe seu Gmail e confirme o código sempre que abrir o site para entrar na comunidade."}
             </p>
             {address ? (
               <form
@@ -673,22 +675,6 @@ function Home() {
                 <Button disabled={loginPending}>
                   {loginPending ? "Enviando…" : "Receber código"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={(event) => {
-                    const form = event.currentTarget.form;
-                    if (form?.reportValidity())
-                      enterGuest(String(new FormData(form).get("email")));
-                  }}
-                >
-                  Entrar só com o Gmail neste dispositivo
-                </Button>
-                <p className="auth-description">
-                  Neste modo, o Gmail não é verificado. O apelido e as conversas
-                  ficam só neste dispositivo; servidores compartilhados exigem
-                  confirmação do e-mail.
-                </p>
               </form>
             )}
             <p className="auth-notice" aria-live="polite">
@@ -697,7 +683,16 @@ function Home() {
           </div>
         ) : (
           <Community key={user} user={user} account={account} logout={logout}>
-            {(room, title, nickname, canModerate, members, direct) => (
+            {(
+              room,
+              title,
+              nickname,
+              canModerate,
+              members,
+              direct,
+              musicOpen,
+              toggleMusic,
+            ) => (
               <Conversation
                 key={user + room}
                 user={user}
@@ -707,6 +702,8 @@ function Home() {
                 canModerate={canModerate}
                 members={members}
                 direct={direct}
+                musicOpen={musicOpen}
+                toggleMusic={toggleMusic}
               />
             )}
           </Community>

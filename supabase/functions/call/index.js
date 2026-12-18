@@ -32,7 +32,9 @@ export async function handle(request, env, send = fetch) {
     if (!access.ok || !(await access.json()).some((row) => original ? row.user_id===id : row.id===room))
       return reply(403);
     const gateway=env("CALL_GATEWAY"), secretKey=env("CALL_SIGNING_KEY");
-    if(gateway && secretKey && !env("CF_APP_ID")) {
+    // O modo direto suporta apenas quatro participantes e um fluxo de vídeo.
+    // Chamadas avançadas usam RealtimeKit com TURN e grade de participantes.
+    if(gateway && secretKey && !env("CF_APP_ID") && env("CALL_DIRECT_ONLY") === "true") {
       const enc=new TextEncoder();
       const data=btoa(JSON.stringify({room:encodeURIComponent(room),uid:id,expires:Date.now()+60000}))
         .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");

@@ -620,6 +620,14 @@ input::placeholder {
 .call-dialog {
   width: min(960px, calc(100vw - 32px));
 }
+.call-dialog[data-active="true"] {
+  display: flex;
+  flex-direction: column;
+  width: min(1440px, calc(100vw - 32px));
+  height: calc(100dvh - 32px);
+  max-height: none;
+  overflow: hidden;
+}
 
 .call-notice {
   min-height: 24px;
@@ -1176,6 +1184,43 @@ input::placeholder {
 .queue {
   right: 12px;
   top: calc(100% + 4px);
+}
+.queue.music-queue {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  visibility: visible;
+}
+.queue.music-queue[data-open="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.music-dock {
+  position: fixed;
+  z-index: 40;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 38%);
+}
+.music-dock[hidden] {
+  display: none;
+}
+.music-dock-title {
+  display: block;
+  padding-bottom: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.music-dock iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
 }
 .chat-body {
   position: relative;
@@ -1778,21 +1823,53 @@ input::placeholder {
   color: var(--muted);
   font-size: 14px;
 }
+.stream-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 12px;
+}
+.stream-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.stream-settings small {
+  color: var(--quiet);
+  font-size: 12px;
+}
+.stream-settings select {
+  min-height: 34px;
+  padding: 5px 28px 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
 .call-dialog-head,
 .call-dialog .conversation-actions {
   flex-wrap: wrap;
 }
 .direct-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 8px;
   padding: 8px;
 }
 .direct-grid video {
   width: 100%;
+  height: 100%;
+  min-height: 0;
   border-radius: 10px;
   background: #121215;
-  max-height: 60vh;
+  object-fit: contain;
 }
 
 /* Perfil, comunidade e exportação */
@@ -2033,11 +2110,47 @@ input::placeholder {
   flex-wrap: wrap;
 }
 .call-dialog .call-stage {
+  display: flex;
+  flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
+.call-dialog .live-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, #ed5268 42%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, #ed5268 9%, var(--surface));
+}
+.live-status-dot {
+  flex: 0 0 10px;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #ed5268;
+  box-shadow: 0 0 0 4px color-mix(in srgb, #ed5268 18%, transparent);
+}
+.live-status strong {
+  display: block;
+  color: #f2f3f5;
+}
+.live-status p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.live-connection {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
 .call-stage .direct-grid:has(video:not([hidden])) {
-  min-height: 180px;
+  min-height: 0;
 }
 .call-stage .direct-grid:not(:has(video:not([hidden]))) {
   display: none;
@@ -2046,6 +2159,25 @@ input::placeholder {
   margin: 12px 0;
 }
 @media (max-width: 480px) {
+  .call-dialog[data-active="true"] {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .call-dialog[data-active="true"] .call-dialog-head {
+    padding-bottom: 10px;
+  }
+  .call-dialog[data-active="true"] .call-dialog-head h2 {
+    font-size: 18px;
+  }
+  .call-dialog[data-active="true"] .call-controls {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .call-dialog[data-active="true"] .live-status {
+    margin-block: 8px;
+    padding: 10px;
+  }
   .call-modes label {
     padding: 10px 6px;
     gap: 8px;

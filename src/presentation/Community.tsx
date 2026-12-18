@@ -16,8 +16,8 @@ import { AccountSettings } from "./AccountSettings";
 import { SettingsDialog } from "./SettingsDialog";
 import { Landscape } from "./Landscape";
 import { Button } from "./button";
+import { MusicQueue } from "./Music";
 import { useCommunity } from "./useCommunity";
-import { isLocalGuest } from "../infra/container";
 import type { Action } from "../domain/community";
 import {
   assignableRolesFor,
@@ -40,15 +40,17 @@ export function Community({
     canModerate: boolean,
     members: { id: string; name: string }[],
     direct: boolean,
+    musicOpen: boolean,
+    toggleMusic: () => void,
   ) => ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [musicOpen, setMusicOpen] = useState(false);
   const vm = useCommunity(user);
   const modal = useRef<HTMLDialogElement>(null);
   const [copyNotice, setCopyNotice] = useState("");
   const { data } = vm.query;
   const online = user !== "local";
-  const guest = isLocalGuest();
   function field(op: Action, label: string, target?: string) {
     const id = "community-" + op;
     return (
@@ -252,11 +254,7 @@ export function Community({
           <div>
             <strong>{nickname}</strong>
             <small>
-              {guest
-                ? "Visitante · neste dispositivo"
-                : online
-                  ? "Conta conectada"
-                  : "Neste navegador"}
+              {online ? "Conta conectada" : "Neste navegador"}
             </small>
           </div>
           <Button
@@ -456,7 +454,6 @@ export function Community({
         dialog={account}
         vm={vm}
         online={online}
-        guest={guest}
         logout={logout}
         nickname={data.profiles.find((p) => p.user_id === user)?.nickname ?? ""}
       />
@@ -475,6 +472,8 @@ export function Community({
             vm.canModerate,
             members,
             !vm.space,
+            musicOpen,
+            () => setMusicOpen((open) => !open),
           )
         ) : (
           <div className="welcome">
@@ -487,6 +486,9 @@ export function Community({
           </div>
         )}
       </motion.div>
+      {vm.active && (
+        <MusicQueue room={vm.active.id} user={user} open={musicOpen} />
+      )}
     </div>
   );
 }

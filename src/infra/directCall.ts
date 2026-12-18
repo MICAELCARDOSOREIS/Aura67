@@ -2,18 +2,46 @@ import type { ShareMode } from "../domain/call";
 import type { CallSession } from "./call";
 
 export type Device = "audio" | "video";
+export type StreamQuality = "480p" | "720p" | "1080p";
+export type StreamSettings = { quality: StreamQuality; fps: 15 | 30 | 60 };
+const qualityDimensions: Record<
+  StreamQuality,
+  { width: number; height: number; bitrate: number }
+> = {
+  "480p": { width: 854, height: 480, bitrate: 1_000_000 },
+  "720p": { width: 1280, height: 720, bitrate: 2_500_000 },
+  "1080p": { width: 1920, height: 1080, bitrate: 4_500_000 },
+};
 export type MediaState = {
   audio: boolean;
   video: boolean;
   screen: boolean;
   peers: number;
+  connection: "waiting" | "connecting" | "connected" | "reconnecting";
+  source?: string;
+  quality: StreamQuality;
+  fps: StreamSettings["fps"];
   error?: string;
 };
+export async function constrainStreamTrack(
+  track: MediaStreamTrack,
+  settings: StreamSettings,
+) {
+  const dimensions = qualityDimensions[settings.quality];
+  await track.applyConstraints({
+    width: { max: dimensions.width },
+    height: { max: dimensions.height },
+    frameRate: { ideal: settings.fps, max: settings.fps },
+  });
+}
 export const idleMedia: MediaState = {
   audio: false,
   video: false,
   screen: false,
   peers: 0,
+  connection: "waiting",
+  quality: "720p",
+  fps: 30,
 };
 
 export async function directCall(
@@ -48,12 +76,25 @@ export async function directCall(
   >();
   const tracks: Partial<Record<Device | "screen", MediaStreamTrack>> = {};
   let closed = false;
+  let streamSettings: StreamSettings = { quality: "720p", fps: 30 };
+  function connectionState() {
+    const states = [...peers.values()].map((peer) => peer.pc.connectionState);
+    if (states.includes("connected")) return "connected" as const;
+    if (states.some((state) => state === "connecting")) return "connecting" as const;
+    if (states.some((state) => state === "disconnected" || state === "failed"))
+      return "reconnecting" as const;
+    return "waiting" as const;
+  }
   const report = (error?: string) =>
     update({
       audio: !!tracks.audio,
       video: !!tracks.video,
       screen: !!tracks.screen,
       peers: peers.size,
+      connection: connectionState(),
+      source: tracks.screen?.label,
+      quality: streamSettings.quality,
+      fps: streamSettings.fps,
       error,
     });
   function drop(id: string) {
@@ -115,6 +156,14 @@ export async function directCall(
       }
       if (device === "screen")
         track.contentHint = mode === "game" ? "motion" : "detail";
+      if (device === "screen") {
+        try {
+          await constrainStreamTrack(track, streamSettings);
+        } catch (error) {
+          stream.getTracks().forEach((item) => item.stop());
+          throw error;
+        }
+      }
       tracks[device] = track;
       track.onended = () => {
         if (!closed && tracks[device] === track) void toggle(device, false);
@@ -125,11 +174,43 @@ export async function directCall(
     }
     try {
       await refresh();
+      if (device === "screen" && enable) await constrainSenders(streamSettings);
     } catch (err) {
       tracks[device]?.stop();
       delete tracks[device];
       report("Falha ao atualizar mídia.");
       throw err;
+    }
+  }
+  async function constrainSenders(settings: StreamSettings) {
+    const dimensions = qualityDimensions[settings.quality];
+    await Promise.allSettled([...peers.values()].map(async ({ video }) => {
+      const parameters = video.getParameters();
+      const encoding = parameters.encodings?.[0];
+      if (!encoding) return;
+      encoding.maxBitrate = dimensions.bitrate;
+      encoding.maxFramerate = settings.fps;
+      await video.setParameters(parameters);
+    }));
+  }
+  async function setStreamSettings(settings: StreamSettings) {
+    const previous = streamSettings;
+    streamSettings = settings;
+    const track = tracks.screen;
+    if (!track) {
+      report();
+      return;
+    }
+    try {
+      await constrainStreamTrack(track, settings);
+      await constrainSenders(settings);
+      report();
+    } catch (error) {
+      streamSettings = previous;
+      await constrainStreamTrack(track, previous).catch(() => {});
+      await constrainSenders(previous).catch(() => {});
+      report("Este navegador não conseguiu aplicar essa qualidade. Tente uma opção menor.");
+      throw error;
     }
   }
   async function connect(id: string, offer?: RTCSessionDescriptionInit) {
@@ -147,6 +228,7 @@ export async function directCall(
       });
     };
     pc.onconnectionstatechange = () => {
+      report();
       if (pc.connectionState === "failed") {
         drop(id);
         report("Conexão direta indisponível nesta rede.");
@@ -178,6 +260,7 @@ export async function directCall(
     report();
     await audio.replaceTrack(tracks.audio ?? null);
     await video.replaceTrack(tracks.screen ?? tracks.video ?? null);
+    if (tracks.screen) await constrainSenders(streamSettings);
     await pc.setLocalDescription(
       offer ? await pc.createAnswer() : await pc.createOffer(),
     );
@@ -224,6 +307,7 @@ export async function directCall(
   return {
     ui,
     toggle,
+    setStreamSettings,
     startScreenShare: (mode) => toggle("screen", true, mode),
     stopScreenShare: () => toggle("screen", false),
   };

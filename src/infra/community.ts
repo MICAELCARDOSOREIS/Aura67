@@ -6,20 +6,13 @@ import {
   type validate,
 } from "../domain/community";
 import { assignableRoleSchema, type AssignableRole } from "../domain/roles";
-import { client, isLocalGuest } from "./container";
+import { client } from "./container";
 const key = "aura1000.directory";
 const local = (): Directory => {
   const stored: Directory =
     JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
-  const guestLabel = localStorage.getItem("aura1000.guest-label");
   return {
     ...stored,
-    profiles: guestLabel
-      ? [
-          ...stored.profiles.filter((p) => p.user_id !== "local"),
-          { user_id: "local", nickname: guestLabel },
-        ]
-      : stored.profiles,
     roster:
       stored.roster ??
       stored.spaces
@@ -33,7 +26,7 @@ const local = (): Directory => {
 };
 export const community = {
   async load(): Promise<Directory> {
-    if (!client || isLocalGuest()) return local();
+    if (!client) return local();
     const [spaces, channels, contacts, profiles, members, roster] =
       await Promise.all(
         ["spaces", "channels", "contacts", "profiles", "members", "roster"].map(
@@ -57,7 +50,7 @@ export const community = {
     nextRole: AssignableRole,
   ): Promise<void> {
     const role = assignableRoleSchema.parse(nextRole);
-    if (!client || isLocalGuest()) throw Error("Requer conta online");
+    if (!client) throw Error("Requer conta online");
     const { error } = await client.rpc("set_member_role", {
       space_id: spaceId,
       member_id: memberId,
@@ -69,7 +62,7 @@ export const community = {
     user: string,
     input: ReturnType<typeof validate>,
   ): Promise<string | null> {
-    if (!client || isLocalGuest()) {
+    if (!client) {
       const commit = () => {
         const { data, id } = changeLocal(local(), input);
         localStorage.setItem(key, JSON.stringify(data));
@@ -89,7 +82,7 @@ export const community = {
     return data;
   },
   watch(refresh: () => void) {
-    if (!client || isLocalGuest()) {
+    if (!client) {
       window.addEventListener("storage", refresh);
       return () => window.removeEventListener("storage", refresh);
     }

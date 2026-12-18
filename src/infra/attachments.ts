@@ -1,5 +1,5 @@
 import { formatBytes, validateAttachment } from "../domain/attachments";
-import { client, isLocalGuest } from "./container";
+import { client } from "./container";
 import { recordEvent } from "./telemetry";
 
 export type UploadedAttachment = {
@@ -15,8 +15,7 @@ export async function uploadAttachment(
   messageId: string,
 ): Promise<UploadedAttachment> {
   const meta = validateAttachment(file);
-  if (!client || isLocalGuest())
-    throw Error("Upload de arquivos requer conta conectada");
+  if (!client) throw Error("Upload de arquivos requer conta conectada");
   const start = performance.now();
   const { data, error } = await client.functions.invoke("upload", {
     body: {
@@ -66,7 +65,7 @@ export async function uploadAttachment(
 }
 
 export async function downloadAttachment(room: string, objectKey: string) {
-  if (!client || isLocalGuest()) throw Error("Conta desconectada");
+  if (!client) throw Error("Conta desconectada");
   const { data, error } = await client.functions.invoke("upload", {
     body: { action: "get", room, objectKey },
   });
