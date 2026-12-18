@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, Link2, Plus, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Link2, Plus, X } from "lucide-react";
 import { Button } from "../button";
 import type { useCommunity } from "../useCommunity";
 
@@ -64,17 +64,24 @@ export function ServerDialog({
       </header>
       <div className="grid gap-3 p-5">
         {intent === "choose" && (
-          <>
+          <div className="server-intent-grid">
             <button
               type="button"
               className="server-intent-option"
               onClick={() => setIntent("create")}
             >
-              <Plus size={22} aria-hidden="true" />
-              <span>
+              <span className="server-intent-icon" aria-hidden="true">
+                <Plus size={21} />
+              </span>
+              <span className="server-intent-copy">
                 <strong>Criar comunidade</strong>
                 <small>Comece um espaço novo para suas conversas.</small>
               </span>
+              <ChevronRight
+                className="server-intent-arrow"
+                size={19}
+                aria-hidden="true"
+              />
             </button>
             <button
               type="button"
@@ -82,8 +89,10 @@ export function ServerDialog({
               disabled={!online}
               onClick={() => setIntent("join")}
             >
-              <Link2 size={22} aria-hidden="true" />
-              <span>
+              <span className="server-intent-icon" aria-hidden="true">
+                <Link2 size={20} />
+              </span>
+              <span className="server-intent-copy">
                 <strong>Entrar com código</strong>
                 <small>
                   {online
@@ -91,8 +100,13 @@ export function ServerDialog({
                     : "Entre em uma conta para usar um convite."}
                 </small>
               </span>
+              <ChevronRight
+                className="server-intent-arrow"
+                size={19}
+                aria-hidden="true"
+              />
             </button>
-          </>
+          </div>
         )}
         {intent === "create" && (
           <form

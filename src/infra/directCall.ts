@@ -66,47 +66,126 @@ export async function directCall(
   const socket = new WebSocket(gateway, ["aura67", token]);
   const ui = document.createElement("div");
   ui.className = "direct-grid";
-  const tile = (local: boolean, name: string) => {
+  // A grade se distribui por contagem (CSS em app/styles/call.css):
+  // 1 tile por participante, sempre — câmera desligada vira placeholder
+  // dentro do próprio tile, nunca um segundo cartão nem tile sumido.
+  ui.setAttribute("data-count", "1");
+  ui.setAttribute("data-live-count", "0");
+  type Tile = {
+    frame: HTMLDivElement;
+    video: HTMLVideoElement;
+    setName: (name: string) => void;
+    setPlaceholder: (visible: boolean, state: string) => void;
+    setLive: (live: boolean) => void;
+    setSpeaking: (speaking: boolean) => void;
+    setPinned: (pinned: boolean) => void;
+  };
+  const tiles: Tile[] = [];
+  let pinnedTile: Tile | undefined;
+  const tile = (local: boolean, initialName: string): Tile => {
+    let name = initialName;
+    let live = false;
+    let pinned = false;
     const video = document.createElement("video");
     video.autoplay = true;
     video.playsInline = true;
     video.muted = local;
-    video.setAttribute("aria-label", local ? "Sua prévia" : name);
     video.tabIndex = 0;
-    video.title = "Destacar vídeo ou voltar à grade";
     video.setAttribute("role", "button");
-    video.onclick = () => {
-      const pinned = video.className === "pinned";
-      for (const item of ui.querySelectorAll("video")) {
-        item.className = "";
-        item.setAttribute("aria-pressed", "false");
-      }
-      if (!pinned) {
-        video.className = "pinned";
-        video.setAttribute("aria-pressed", "true");
-      }
+    video.setAttribute("aria-pressed", "false");
+    const frame = document.createElement("div");
+    frame.className = "video-frame";
+    frame.setAttribute("data-local", String(local));
+    frame.setAttribute("data-live", "false");
+    frame.setAttribute("data-pinned", "false");
+    frame.setAttribute("data-speaking", "false");
+    // Placeholder estruturado (avatar + nome + estado). Atualizar só os
+    // nós filhos: textContent no placeholder apagava o avatar.
+    const placeholder = document.createElement("div");
+    placeholder.className = "video-placeholder";
+    placeholder.setAttribute("aria-live", "polite");
+    const avatar = document.createElement("span");
+    avatar.className = "video-placeholder-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    const nameEl = document.createElement("span");
+    nameEl.className = "video-placeholder-name";
+    const stateEl = document.createElement("span");
+    stateEl.className = "video-placeholder-state";
+    stateEl.textContent = "Câmera desligada";
+    placeholder.append(avatar, nameEl, stateEl);
+    // Etiqueta sobre o vídeo (some quando o placeholder está visível).
+    const chip = document.createElement("span");
+    chip.className = "video-name";
+    chip.setAttribute("aria-hidden", "true");
+    const pinButton = document.createElement("button");
+    pinButton.type = "button";
+    pinButton.className = "pin-stream";
+    pinButton.textContent = "Destacar";
+    pinButton.setAttribute("aria-pressed", "false");
+    const updateLabels = () => {
+      avatar.textContent = (Array.from(name.trim())[0] ?? "?").toUpperCase();
+      nameEl.textContent = name;
+      chip.textContent = live ? `${name} · AO VIVO` : name;
+      video.setAttribute("aria-label", local ? "Sua prévia" : name);
+      video.title = pinned
+        ? "Voltar à grade"
+        : "Destacar vídeo ou voltar à grade";
+      pinButton.textContent = pinned ? "Grade" : "Destacar";
+      pinButton.setAttribute(
+        "aria-label",
+        pinned ? `Voltar ${name} à grade` : `Destacar ${name}`,
+      );
+      pinButton.title = pinButton.getAttribute?.("aria-label") ?? "";
+    };
+    const api: Tile = {
+      frame,
+      video,
+      setName: (next) => {
+        name = next;
+        updateLabels();
+      },
+      setPlaceholder: (visible, state) => {
+        placeholder.hidden = !visible;
+        stateEl.textContent = state;
+      },
+      setLive: (next) => {
+        live = next;
+        frame.setAttribute("data-live", String(next));
+        if (next) video.setAttribute("data-live", "");
+        else video.removeAttribute?.("data-live");
+        updateLabels();
+      },
+      setSpeaking: (next) =>
+        frame.setAttribute("data-speaking", String(next)),
+      setPinned: (next) => {
+        pinned = next;
+        frame.setAttribute("data-pinned", String(next));
+        video.className = next ? "pinned" : "";
+        video.setAttribute("aria-pressed", String(next));
+        pinButton.setAttribute("aria-pressed", String(next));
+        updateLabels();
+      },
+    };
+    const togglePin = () => {
+      const next = pinnedTile === api ? undefined : api;
+      pinnedTile = next;
+      for (const item of tiles) item.setPinned(item === next);
+    };
+    video.onclick = togglePin;
+    // O placeholder cobre o vídeo: sem isto, tile sem câmera não destacava.
+    placeholder.onclick = togglePin;
+    pinButton.onclick = (event) => {
+      event.stopPropagation();
+      togglePin();
     };
     video.onkeydown = (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        video.click();
+        togglePin();
       }
     };
-    const frame = document.createElement("div");
-    frame.className = "video-frame";
-    const placeholder = document.createElement("div");
-    placeholder.className = "video-placeholder";
-    placeholder.setAttribute("aria-live", "polite");
-    const initial = document.createElement("span");
-    initial.className = "video-placeholder-avatar";
-    initial.textContent = name.slice(0, 1).toUpperCase();
-    const caption = document.createElement("span");
-    caption.textContent = `${name} · Câmera desligada`;
-    placeholder.append(initial, caption);
-    video.addEventListener?.("loadeddata", () => {
-      placeholder.hidden = video.videoWidth > 0;
-    });
-    frame.append(placeholder, video);
+    updateLabels();
+    const extras: HTMLElement[] = [chip, pinButton];
     if (!local) {
       const rotate = document.createElement("button");
       rotate.type = "button";
@@ -114,17 +193,27 @@ export async function directCall(
       rotate.textContent = "↻ Girar";
       rotate.title = "Girar transmissão 90° à direita";
       rotate.setAttribute("aria-label", rotate.title);
-      rotate.onclick = () => {
+      rotate.onclick = (event) => {
+        event.stopPropagation();
         const angle = (Number(video.dataset.angle ?? 0) + 90) % 360;
         video.dataset.angle = String(angle);
         video.style.transform = "rotate(" + angle + "deg)";
       };
-      frame.append(rotate);
+      extras.push(rotate);
     }
+    frame.append(video, placeholder, ...extras);
+    tiles.push(api);
     ui.append(frame);
-    return video;
+    return api;
   };
-  const preview = tile(true, nickname);
+  const removeTile = (item: Tile) => {
+    if (pinnedTile === item) pinnedTile = undefined;
+    const index = tiles.indexOf(item);
+    if (index >= 0) tiles.splice(index, 1);
+    item.frame.remove();
+  };
+  const localTile = tile(true, nickname);
+  const preview = localTile.video;
   preview.hidden = true;
   const peers = new Map<
     string,
@@ -136,6 +225,7 @@ export async function directCall(
       speaking: boolean;
       pc: RTCPeerConnection;
       view: HTMLVideoElement;
+      tile: Tile;
       audio: RTCRtpSender;
       video: RTCRtpSender;
     }
@@ -151,14 +241,12 @@ export async function directCall(
   function broadcast() {
     for (const { data } of peers.values())
       if (data.readyState === "open")
-        data.send(
-          JSON.stringify({
-            name: nickname,
-            live: !!tracks.screen,
-            video: !!tracks.video,
-            speaking,
-          }),
-        );
+        data.send(JSON.stringify({
+          name: nickname,
+          live: !!tracks.screen,
+          video: !!tracks.video,
+          speaking,
+        }));
   }
   const samples = new Uint8Array(512);
   const timer = setInterval(() => {
@@ -205,13 +293,23 @@ export async function directCall(
       return "reconnecting" as const;
     return "waiting" as const;
   }
-  const report = (error?: string) =>
+  const report = (error?: string) => {
+    ui.setAttribute("data-count", String(peers.size + 1));
+    ui.setAttribute(
+      "data-live-count",
+      String(
+        (tracks.screen ? 1 : 0) +
+          [...peers.values()].filter((peer) => peer.live).length,
+      ),
+    );
+    localTile.setSpeaking(speaking);
+    for (const peer of peers.values()) peer.tile.setSpeaking(peer.speaking);
     update({
       audio: !!tracks.audio,
       video: !!tracks.video,
       screen: !!tracks.screen,
       peers: peers.size,
-      videoPeers: Array.from(peers.values()).filter(
+      videoPeers: [...peers.values()].filter(
         (peer) => peer.videoOn || peer.live,
       ).length,
       gameAudio: !!tracks.game,
@@ -231,12 +329,13 @@ export async function directCall(
       fps: streamSettings.fps,
       error,
     });
+  };
   function drop(id: string) {
     const peer = peers.get(id);
     if (!peer) return;
     peers.delete(id);
     peer.pc.close();
-    peer.view.parentElement?.remove();
+    removeTile(peer.tile);
     if (!closed) report();
   }
   function close() {
@@ -262,14 +361,12 @@ export async function directCall(
     const image = tracks.screen ?? tracks.video;
     preview.srcObject = image ? new MediaStream([image]) : null;
     preview.hidden = !image;
-    const localPlaceholder =
-      preview.parentElement?.querySelector<HTMLElement>(".video-placeholder");
-    if (localPlaceholder) {
-      localPlaceholder.hidden = !!image;
-      localPlaceholder.textContent = `${nickname} · ${tracks.screen ? "Tela compartilhada" : "Câmera desligada"}`;
-    }
-    if (image && typeof preview.play === "function")
-      void preview.play().catch(() => {});
+    localTile.setLive(!!tracks.screen);
+    localTile.setPlaceholder(
+      !image,
+      tracks.screen ? "Tela compartilhada" : "Câmera desligada",
+    );
+    if (image && typeof preview.play === "function") void preview.play().catch(() => {});
     report();
     await Promise.allSettled(
       [...peers.values()].flatMap((p) => [
@@ -395,27 +492,25 @@ export async function directCall(
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }],
     });
-    const view = tile(false, "Participante");
+    const peerTile = tile(false, "Participante");
+    const view = peerTile.video;
     const remote = new MediaStream();
     view.srcObject = remote;
     pc.ontrack = (e) => {
       remote.addTrack(e.track);
       if (e.track.kind === "video") {
         e.track.addEventListener("unmute", () => {
-          if (view.videoWidth > 0) {
-            const placeholder =
-              view.parentElement?.querySelector<HTMLElement>(
-                ".video-placeholder",
-              );
-            if (placeholder) placeholder.hidden = true;
-          }
+          if (view.videoWidth > 0)
+            peerTile.setPlaceholder(
+              false,
+              peers.get(id)?.live ? "Tela compartilhada" : "Câmera desligada",
+            );
         });
         e.track.addEventListener("mute", () => {
-          const placeholder =
-            view.parentElement?.querySelector<HTMLElement>(
-              ".video-placeholder",
-            );
-          if (placeholder) placeholder.hidden = false;
+          peerTile.setPlaceholder(
+            true,
+            peers.get(id)?.live ? "Tela compartilhada" : "Câmera desligada",
+          );
         });
         void view.play().catch(() => {
           view.controls = true;
@@ -439,7 +534,7 @@ export async function directCall(
     if (offer) await pc.setRemoteDescription(offer);
     if (closed) {
       pc.close();
-      view.parentElement?.remove();
+      removeTile(peerTile);
       return;
     }
     function sender(kind: Device) {
@@ -461,18 +556,16 @@ export async function directCall(
         if (typeof state.name === "string") p.name = state.name.slice(0, 32);
         if (p.live !== (state.live === true)) {
           p.live = state.live === true;
-          view.toggleAttribute("data-live", p.live);
           delete view.dataset.angle;
           view.style.transform = "";
         }
         p.videoOn = state.video === true;
-        view.setAttribute("aria-label", p.name);
-        const placeholder =
-          view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
-        if (placeholder) {
-          placeholder.textContent = `${p.name} · ${p.live ? "Tela compartilhada" : "Câmera desligada"}`;
-          placeholder.hidden = p.videoOn || p.live;
-        }
+        p.tile.setName(p.name);
+        p.tile.setLive(p.live);
+        p.tile.setPlaceholder(
+          !(p.videoOn || p.live),
+          p.live ? "Tela compartilhada" : "Câmera desligada",
+        );
         p.speaking = state.speaking === true;
         report();
       } catch {}
@@ -480,6 +573,7 @@ export async function directCall(
     peers.set(id, {
       pc,
       view,
+      tile: peerTile,
       audio,
       video,
       data,

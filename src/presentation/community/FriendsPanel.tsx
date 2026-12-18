@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Check,
   Clock3,
@@ -10,6 +11,7 @@ import {
 import { Button } from "../button";
 import type { useCommunity } from "../useCommunity";
 import type { Directory } from "../../domain/community";
+import { ConfirmDialog } from "../ui";
 
 type Contact = Directory["contacts"][number];
 
@@ -36,6 +38,8 @@ export function FriendsPanel({
   setFriendId: (value: string) => void;
   closeDialog: () => void;
 }) {
+  const [declining, setDeclining] = useState<string | null>(null);
+
   async function copyId() {
     try {
       await navigator.clipboard.writeText(user);
@@ -248,7 +252,7 @@ export function FriendsPanel({
                   <Button
                     variant="ghost"
                     disabled={vm.busy}
-                    onClick={() => vm.run("decline", "", contact.sender)}
+                    onClick={() => setDeclining(contact.sender)}
                   >
                     Recusar
                   </Button>
@@ -317,6 +321,23 @@ export function FriendsPanel({
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={declining !== null}
+        title="Recusar este pedido?"
+        description={
+          declining
+            ? `O pedido de amizade de ${vm.name(declining)} será recusado. A pessoa poderá enviar um novo pedido depois.`
+            : ""
+        }
+        confirmLabel="Recusar"
+        busy={vm.busy}
+        onClose={() => setDeclining(null)}
+        onConfirm={() => {
+          if (declining) vm.run("decline", "", declining);
+          setDeclining(null);
+        }}
+      />
     </div>
   );
 }

@@ -1,0 +1,320 @@
+/* Comunidade e conta: passe de amigo, amigos e papéis. */
+@layer components {
+/* Comunidade e conta */
+.community-dialog[open] {
+  border-radius: 20px;
+  box-shadow:
+    0 8px 24px #08091040,
+    0 30px 90px #08091070;
+}
+.community-dialog .dialog-heading {
+  flex: none;
+  padding: 12px 20px 8px;
+  border: none;
+  align-items: center;
+}
+.community-dialog .dialog-heading button {
+  border-radius: 50%;
+}
+.community-dialog .settings-nav {
+  flex: none;
+}
+.community-dialog [role="tablist"] {
+  padding: 4px 16px 12px;
+  gap: 6px;
+}
+.community-dialog [role="tab"] {
+  flex: 1;
+  justify-content: center;
+}
+.community-dialog [role="tab"][aria-selected="true"] {
+  background: #363955;
+  box-shadow: inset 0 0 0 1px #565c85;
+}
+.community-dialog :is(button, input, select):focus-visible {
+  outline: 2px solid #c1c7ff;
+  outline-offset: 2px;
+}
+.community-dialog .community-notice:not(:empty) {
+  flex: none;
+}
+.friend-pass {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.pass-head,
+.pass-actions,
+.friends-title,
+.friend-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pass-head .avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  height: 48px;
+  font-size: 21px;
+  background: #534cbd;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #ffffff42;
+}
+.pass-head strong {
+  font-size: var(--font-size-lg);
+  color: white;
+}
+.pass-head p,
+.pass-body p {
+  margin: 0;
+  font-size: 13px;
+  color: #dedff7;
+}
+.pass-body bdi {
+  display: block;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.pass-actions {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pass-actions button {
+  background: #323441;
+  border-radius: 9px;
+}
+@media (hover: hover) {
+  .pass-actions button:hover {
+    background: #41445c;
+  }
+}
+.pass-body p:not(:empty) {
+  color: #a4e5cd;
+  margin-top: 10px;
+}
+.friends-title svg,
+.pass-actions svg,
+.friend-line svg {
+  color: #bbc0ff;
+}
+.friend-line {
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.friend-line small {
+  color: var(--muted);
+}
+.friend-line span {
+  font-weight: 600;
+}
+.friend-pass {
+  border-radius: 16px;
+}
+.pass-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  background:
+    linear-gradient(100deg, #202137 0%, #222331f2 52%, #222329 100%),
+    url("/serra.svg") center 54% / cover;
+  padding: 16px;
+}
+.pass-head .avatar {
+  flex-basis: 48px;
+}
+.pass-identity {
+  min-width: 0;
+}
+.pass-identity strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.pass-identity p {
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.pass-actions {
+  margin: 0;
+  justify-content: flex-end;
+}
+.pass-actions button {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+.pass-body {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 16px;
+  background: var(--surface-raised);
+}
+.pass-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pass-body bdi {
+  min-width: 0;
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+}
+.pass-body p:not(:empty) {
+  flex: none;
+  margin: 0;
+}
+.friend-actions-grid > .server-action + .server-action {
+  margin-top: 0;
+}
+.friend-form .app-button {
+  min-width: 128px;
+}
+.friend-collection {
+  min-width: 0;
+}
+.friend-collection-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 2px 9px;
+  border-bottom: 1px solid var(--line);
+}
+.friend-collection-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.friend-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: 9px;
+}
+.friend-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.friend-row-person {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.friend-row-person small {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+.friend-row-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.friend-pending {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.friend-pending svg {
+  color: #c1c7ff;
+}
+.friend-empty {
+  border-color: #55576a;
+}
+.friend-empty-icon {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #555a86;
+  border-radius: 13px;
+  background: #363955;
+  color: #c3c8ff;
+}
+.community-dialog--wide[open] {
+  border-radius: 20px;
+}
+.community-dialog--wide .dialog-heading {
+  align-items: flex-start;
+  padding: 18px 24px 10px;
+}
+.community-dialog--wide .dialog-heading > .app-button {
+  flex: none;
+}
+.community-dialog--wide .community-sections {
+  padding: 16px 24px 22px;
+}
+.community-dialog--wide .role-section summary {
+  list-style: none;
+}
+.community-dialog--wide .role-section summary::-webkit-details-marker {
+  display: none;
+}
+@media (min-width: 820px) {
+  .community-dialog--wide
+    .server-actions-grid
+    > .server-action
+    + .server-action,
+  .community-dialog--wide
+    .server-settings-grid
+    > .server-action
+    + .server-action {
+    margin-top: 0;
+  }
+}
+@media (hover: hover) {
+  .community-dialog--wide .role-section summary:hover {
+    background: var(--surface-hover);
+  }
+}
+@media (max-width: 480px) {
+  .community-dialog .dialog-heading {
+    padding: 8px 12px;
+  }
+  .community-dialog--wide .dialog-heading {
+    padding: 12px 14px 8px;
+  }
+  .community-dialog [role="tablist"] {
+    padding: 4px 10px 10px;
+  }
+  .community-dialog--wide .community-sections {
+    padding: 12px;
+  }
+  .community-dialog .community-form input {
+    font-size: var(--font-size-base);
+  }
+  .pass-body,
+  .pass-head {
+    padding: 12px;
+  }
+  .pass-actions button {
+    padding-inline: 8px;
+  }
+}
+}

@@ -1,0 +1,224 @@
+/* Polimento: voz, presença, cartões do YouTube e skeleton. */
+@layer components {
+@media (max-width: 640px) {
+  .pass-head {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .pass-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .pass-body {
+    flex-wrap: wrap;
+  }
+  .pass-body bdi {
+    flex-basis: calc(100% - 130px);
+  }
+  .pass-body p:not(:empty) {
+    flex-basis: 100%;
+  }
+  .friend-row {
+    align-items: flex-start;
+  }
+  .friend-row-actions {
+    align-self: center;
+  }
+}
+.voice-heading,
+.voice-list:not(:empty) {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.voice-list {
+  max-height: 25vh;
+  overflow: auto;
+}
+.voice-list div {
+  padding: 4px 6px;
+  border-left: 3px solid transparent;
+  overflow-wrap: anywhere;
+}
+.voice-list [data-speaking="true"] {
+  border-color: #47df92;
+  color: #47df92;
+}
+.voice-list b {
+  background: #be233c;
+  color: white;
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.voice-list input {
+  display: block;
+  width: 100%;
+  accent-color: #93a3ff;
+}
+.avatar[data-presence] {
+  position: relative;
+  overflow: visible;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar[data-presence]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: #838892;
+}
+.avatar[data-presence="Online"]::after {
+  background: #45d18c;
+}
+.avatar[data-presence="Ausente"]::after {
+  background: #ffc657;
+}
+.avatar[data-presence="Ocupado"]::after {
+  background: #f35466;
+}
+.message-tools {
+  max-width: 95%;
+  flex-wrap: wrap;
+}
+
+/* Números que mudam mantêm largura estável (tabular-nums). */
+.remaining,
+.search-summary,
+.member-list header h2,
+.voice-list b {
+  font-variant-numeric: tabular-nums;
+}
+.message-content button[aria-pressed="true"] {
+  background: #394886;
+  color: white;
+}
+.voice-list:empty {
+  display: none;
+}
+@media (max-width: 800px) {
+  .community-shell:has(.voice-list:not(:empty)) {
+    grid-template-rows: 54px 48px auto minmax(0, 1fr);
+  }
+  .voice-list:not(:empty) {
+    grid-column: 1/-1;
+    grid-row: 3;
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    white-space: nowrap;
+  }
+  .voice-list div {
+    min-width: 120px;
+  }
+  .community-shell:has(.voice-list:not(:empty)) .community-content {
+    grid-row: 4;
+  }
+}
+
+/* Cartões de YouTube no chat, no padrão de incorporação do Discord. */
+.yt-embed {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: min(420px, 100%);
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.yt-thumb {
+  position: relative;
+  flex: none;
+  width: 160px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--canvas);
+}
+.yt-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.yt-duration {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 72%);
+  color: var(--ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.yt-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.yt-title {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.yt-title:focus-visible {
+  text-decoration: underline;
+}
+@media (hover: hover) {
+  .yt-title:hover {
+    text-decoration: underline;
+  }
+}
+.yt-channel {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+@media (max-width: 560px) {
+  .yt-embed {
+    flex-direction: column;
+  }
+  .yt-thumb {
+    width: 100%;
+  }
+}
+
+/* Skeleton animation */
+@keyframes pulse {
+  0% {
+    background-color: #41434a;
+    opacity: 1;
+  }
+  100% {
+    background-color: #51545a;
+    opacity: 0.7;
+  }
+}
+
+.skeleton-channel-name,
+.skeleton-channel-icon,
+.skeleton-line,
+.skeleton-line-medium,
+.skeleton-line-short,
+.skeleton-music-thumbnail,
+.skeleton-member-avatar,
+.skeleton-member-name,
+.skeleton-profile-avatar,
+.skeleton-avatar {
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+}

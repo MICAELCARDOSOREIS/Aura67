@@ -101,6 +101,12 @@ export const local = {
       req.onerror = () => reject(req.error);
     });
   },
+  async search(room: string, term: string) {
+    const needle = term.toLocaleLowerCase("pt-BR");
+    return (await this.list(room)).filter((message) =>
+      message.body.toLocaleLowerCase("pt-BR").includes(needle),
+    );
+  },
   async remove(id: string) {
     const conn = await open();
     let room = "";

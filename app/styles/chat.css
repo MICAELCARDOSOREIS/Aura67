@@ -1,0 +1,441 @@
+/* Chat: conversa, fila de música, mensagens, composer e breakpoints do chat. */
+@layer components {
+/* Conversa */
+.now-playing {
+  display: inline-flex;
+  min-width: 0;
+  max-width: min(230px, 20vw);
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid #49c98b55;
+  border-radius: 999px;
+  background: #183126;
+  color: var(--ink);
+  font-size: var(--font-size-xs);
+}
+.now-playing svg {
+  flex: none;
+  color: #74dfa8;
+}
+.now-playing-label {
+  flex: none;
+  color: #8ae4b3;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+.now-playing-title {
+  min-width: 0;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-head > .conversation-actions > .app-button,
+.conversation-actions .music-toggle {
+  padding: 0;
+  font-size: 0;
+  gap: 0;
+  background: transparent;
+  border: none;
+}
+.conversation-actions .music-toggle svg,
+.conversation-actions > button svg {
+  width: 21px;
+  height: 21px;
+}
+.channel-search svg {
+  position: absolute;
+  pointer-events: none;
+}
+.queue {
+  right: 12px;
+  top: calc(100% + 4px);
+}
+.queue.music-queue {
+  position: fixed;
+  inset: 0 0 0 auto;
+  visibility: visible;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 32vw);
+  max-height: 100dvh;
+  border-radius: 0;
+}
+.queue.music-queue[data-open="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+.community-shell:has(.music-queue[data-open="true"]) .community-content {
+  margin-right: min(360px, 32vw);
+}
+.music-queue-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: -6px -6px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.music-queue-heading h2 {
+  margin: 0;
+}
+.music-player {
+  flex: none;
+  margin-bottom: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+.music-dock-title {
+  display: block;
+  padding-bottom: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.music-player iframe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  border-radius: 8px;
+}
+.music-queue .search-results li > img {
+  flex: none;
+  width: 64px;
+  height: 48px;
+  border-radius: 5px;
+  object-fit: cover;
+  background: var(--canvas);
+}
+.music-result-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.music-result-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
+}
+.music-result-copy span {
+  overflow: hidden;
+  color: var(--quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-xs);
+}
+.music-queue .search-results li > .app-button,
+.music-queue .queue-form > .app-button {
+  flex: none;
+  min-width: 88px;
+  white-space: nowrap;
+}
+.music-search-status {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.chat-body {
+  position: relative;
+}
+.member-list {
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.feed .welcome {
+  margin: auto 0 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.intro-symbol {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  margin-bottom: 14px;
+}
+.feed .welcome h2 {
+  letter-spacing: -0.025em;
+}
+.feed .welcome p:not(.eyebrow) {
+  margin: 6px 0 0;
+  max-width: none;
+}
+.feed h3 {
+  margin: 26px 0 10px;
+}
+.ideas {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.ideas .app-button,
+.ideas .app-button--ghost {
+  background: #2b2c35;
+  border: 1px solid #414350;
+  border-radius: 20px;
+  color: var(--ink);
+  font-weight: 500;
+  min-height: 38px;
+  padding: 8px 14px;
+}
+.message:focus-within {
+  background: #1e1f25;
+}
+@media (hover: hover) {
+  .message:hover {
+    background: #1e1f25;
+  }
+}
+.message-author {
+  overflow-wrap: anywhere;
+}
+.message-delete {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  height: 28px;
+  width: 32px;
+  color: var(--quiet);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .message-delete:hover {
+    color: var(--danger);
+  }
+}
+.composer textarea:focus-visible {
+  outline: none;
+}
+.composer .app-button {
+  flex: none;
+}
+@media (hover: hover) {
+  .composer .app-button--primary:hover:not(:disabled) {
+    background: #4b50b9;
+    color: white;
+  }
+}
+.emoji-list {
+  inset: auto 18px 82px auto;
+  width: min(300px, 94vw);
+  padding: 10px;
+  background: var(--canvas);
+  color: white;
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px #0006;
+}
+.emoji-list:popover-open {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.emoji-list button {
+  min-height: 46px;
+  font-size: var(--font-size-2xl);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .emoji-list button:hover {
+    background: var(--surface-hover);
+  }
+}
+.send-status,
+.send-state {
+  padding: 6px 16px;
+}
+@media (max-width: 1000px) {
+  .member-list {
+    position: absolute;
+    right: 0;
+    inset-block: 0;
+    z-index: 1;
+    box-shadow: -4px 0 16px #0003;
+  }
+}
+@media (max-width: 800px) {
+  .community-shell {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 48px;
+    grid-template-rows: 54px 48px minmax(0, 1fr);
+  }
+  .toolbar {
+    display: contents;
+  }
+  .server-rail {
+    width: auto;
+    padding: 7px 0;
+    background: var(--surface);
+    overflow: visible;
+  }
+  .server-rail a {
+    width: 38px;
+    height: 38px;
+  }
+  .server-rail button,
+  .server-rail hr,
+  .community-heading,
+  .user-dock > :not(button),
+  .server-picker .app-button span {
+    display: none;
+  }
+  .server-picker {
+    display: flex;
+    align-items: center;
+    aspect-ratio: auto;
+    background: var(--surface);
+    min-width: 0;
+  }
+  .server-picker select {
+    display: block;
+    order: -1;
+    min-width: 0;
+    flex: 1;
+    font-weight: 650;
+    min-height: 44px;
+    background: var(--surface);
+    padding: 0 6px;
+  }
+  .server-picker .app-button {
+    width: auto;
+    min-width: 44px;
+    padding: 0 8px;
+    justify-content: center;
+  }
+  .server-picker .app-button svg {
+    display: none;
+  }
+  .server-picker .app-button::after {
+    content: "+";
+    font-size: 25px;
+    font-weight: 400;
+  }
+  .user-dock {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0;
+    background: var(--surface);
+  }
+  .user-dock .app-button {
+    width: 44px;
+  }
+  .channel-nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    flex-direction: row;
+    padding: 2px 6px;
+    background: var(--surface);
+  }
+  .channel-nav .app-button,
+  .channel-nav[data-collapsed="true"] button[aria-pressed="false"] {
+    display: flex;
+    flex: none;
+    font-size: var(--font-size-md);
+    max-width: 85vw;
+  }
+  .community-content {
+    grid-column: 1/-1;
+    grid-row: 3;
+  }
+  .conversation-head {
+    padding: 0 8px;
+    gap: 4px;
+  }
+  .conversation-actions {
+    gap: 0;
+  }
+  .now-playing {
+    max-width: 145px;
+    padding-inline: 4px;
+  }
+  .now-playing-label {
+    display: none;
+  }
+  .channel-search {
+    margin: 0;
+  }
+  .channel-search input {
+    width: 105px;
+    font-size: var(--font-size-base);
+  }
+  .server-picker button:focus-visible {
+    outline-offset: -3px;
+  }
+  .channel-search:focus-within {
+    position: absolute;
+    inset: 0;
+    background: var(--surface-raised);
+    padding: 6px;
+  }
+  .channel-search:focus-within input {
+    width: 100%;
+  }
+  .channel-search:focus-within svg {
+    right: 16px;
+  }
+  .feed .welcome {
+    padding: 8px 16px;
+  }
+  .feed .welcome h2 {
+    font-size: 25px;
+  }
+  .ideas .app-button {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .composer {
+    margin: 0 8px max(10px, env(safe-area-inset-bottom));
+    padding-left: 10px;
+  }
+  .composer textarea {
+    text-overflow: ellipsis;
+  }
+  .message {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .community-shell:has(.music-queue[data-open="true"]) .community-content {
+    margin-right: 0;
+    padding-bottom: min(54dvh, 430px);
+  }
+  .queue.music-queue {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: min(54dvh, 430px);
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -12px 36px rgb(0 0 0 / 34%);
+  }
+}
+@media (max-height: 620px) {
+  .server-picker {
+    aspect-ratio: auto;
+  }
+  .intro-symbol {
+    width: 46px;
+    height: 46px;
+  }
+  .intro-symbol svg {
+    width: 30px;
+  }
+  .feed h3 {
+    margin-top: 12px;
+  }
+}
+}

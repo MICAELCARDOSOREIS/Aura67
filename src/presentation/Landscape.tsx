@@ -1,31 +1,46 @@
-export function Landscape() {
+import { useId } from "react";
+
+/** Ilustração decorativa própria (roxo/ciano): serra, lago e balão de conversa. */
+export function Landscape({ className = "" }: { className?: string }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const sky = `sky-${uid}`;
+  const lake = `lake-${uid}`;
+  const bubble = `bubble-${uid}`;
+  const pine = `pine-${uid}`;
+  const star = `star-${uid}`;
   return (
-    <svg className="landscape" viewBox="0 0 400 200" aria-hidden="true">
+    <svg
+      className={`landscape h-auto w-full max-w-[440px] ${className}`}
+      viewBox="0 0 400 200"
+      aria-hidden="true"
+      focusable="false"
+      preserveAspectRatio="xMidYMid meet"
+    >
       <defs>
-        <radialGradient id="sky" cy="85%" r="80%">
+        <radialGradient id={sky} cy="85%" r="80%">
           <stop stopColor="#c6c5ff" />
-          <stop offset=".46" stopColor="#6366d9" />
+          <stop offset=".46" stopColor="#505bd5" />
           <stop offset="1" stopColor="#252354" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="lake" x2="0" y2="1">
-          <stop stopColor="#666ec8" />
+        <linearGradient id={lake} x2="0" y2="1">
+          <stop stopColor="#2f8fb8" />
           <stop offset="1" stopColor="#202144" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id="bubble" x2=".3" y2="1">
+        <linearGradient id={bubble} x2=".3" y2="1">
           <stop stopColor="#ffffff" />
           <stop offset="1" stopColor="#9b9eff" />
         </linearGradient>
         <path
-          id="pine"
+          id={pine}
           d="M0 0 -4 13 -2 12 -7 23 -4 22 -10 34 10 34 4 22 7 23 2 12 4 13Z"
         />
-        <path id="star" d="M0-6 1-1 5 0 1 1 0 6 -1 1 -5 0 -1-1Z" />
+        <path id={star} d="M0-6 1-1 5 0 1 1 0 6 -1 1 -5 0 -1-1Z" />
       </defs>
-      <ellipse cx="200" cy="82" rx="174" ry="80" fill="url(#sky)" />
+      <ellipse cx="200" cy="82" rx="174" ry="80" fill={`url(#${sky})`} />
       <g fill="#d8d9ff">
-        <use href="#star" x="112" y="58" />
-        <use href="#star" x="271" y="38" />
-        <use href="#star" x="321" y="85" />
+        <use href={`#${star}`} x="112" y="58" />
+        <use href={`#${star}`} x="271" y="38" />
+        <use href={`#${star}`} x="321" y="85" />
         {[
           [79, 87],
           [147, 40],
@@ -52,7 +67,7 @@ export function Landscape() {
         fill="#343778"
         d="m36 141 53-39 58 20 10-3 42 22 43-23 19 3 52-14 64 34Z"
       />
-      <path fill="url(#lake)" d="M29 141H371L222 196H161Z" />
+      <path fill={`url(#${lake})`} d="M29 141H371L222 196H161Z" />
       <path
         stroke="#c0bffa"
         strokeLinecap="round"
@@ -64,13 +79,13 @@ export function Landscape() {
         {[64, 83, 96, 112, 120, 283, 292, 310, 329, 342].map((x, i) => (
           <use
             key={x}
-            href="#pine"
+            href={`#${pine}`}
             transform={`translate(${x} 140) scale(${[0.7, 1.6, 1, 0.9, 0.5, 0.6, 1, 1.8, 1, 0.7][i]}) translate(0 -34)`}
           />
         ))}
       </g>
       <path
-        fill="url(#bubble)"
+        fill={`url(#${bubble})`}
         d="M200 29c25 0 44 15 44 36s-19 36-44 36q-6 0-12-1l-21 11 5-18q-16-11-16-28c0-21 19-36 44-36Z"
       />
       {[183, 200, 217].map((x) => (

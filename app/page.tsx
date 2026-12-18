@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { useAccount } from "../src/presentation/useChat";
 import { createCache } from "../src/presentation/queryClient";
 import { Button } from "../src/presentation/button";
+import { focusRing } from "../src/presentation/ui";
 import { Community } from "../src/presentation/Community";
 import { Conversation } from "../src/presentation/Conversation";
 import { useTelemetry } from "../src/presentation/useTelemetry";
@@ -39,7 +40,7 @@ function Home() {
       className={`mx-auto flex h-dvh w-full flex-col ${user ? "workspace min-h-0 max-w-none bg-surface-raised px-0" : "min-h-[520px] max-w-[1440px] px-8"}`}
     >
       <a
-        className="skip-link absolute left-4 top-[-80px] z-[100] rounded-xl border border-line bg-accent px-3.5 py-2.5 font-semibold text-on-accent focus-visible:top-4"
+        className={`skip-link absolute left-4 top-[-80px] z-[100] inline-flex min-h-11 items-center rounded-xl border border-line bg-accent px-3.5 py-2.5 font-semibold text-on-accent focus-visible:top-4 ${focusRing}`}
         href="#conteudo-principal"
       >
         Pular para o conteúdo
@@ -47,7 +48,7 @@ function Home() {
       {!user && (
         <header className="topbar flex min-h-[76px] items-center justify-between gap-4">
           <a
-            className="brand inline-flex min-h-11 items-center gap-2.5 text-ink no-underline"
+            className={`brand inline-flex min-h-11 items-center gap-2.5 rounded-xl text-ink no-underline ${focusRing}`}
             href="/"
             aria-label="aura67 — início"
           >
@@ -64,7 +65,11 @@ function Home() {
           será retomado ao reconectar.
         </p>
       )}
-      <div id="conteudo-principal" className="flex min-h-0 flex-1 flex-col">
+      <div
+        id="conteudo-principal"
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col focus:outline-none"
+      >
         {invalid && user !== "local" ? (
           <div className="auth-panel mx-auto my-auto w-full max-w-[476px] rounded-[10px] border border-line bg-surface p-[clamp(24px,5vw,44px)] shadow-[0_24px_70px_rgb(0_0_0_/_22%)]">
             <h1>Configuração incompleta</h1>
@@ -94,7 +99,11 @@ function Home() {
             >
               <label htmlFor="username">Nome de usuário</label>
               <input
+                className="min-h-11!"
                 id="username"
+                aria-describedby={
+                  mode === "signup" ? "username-hint" : undefined
+                }
                 name="username"
                 autoComplete="username"
                 autoCapitalize="none"
@@ -103,12 +112,13 @@ function Home() {
                 placeholder="Seu nome de usuário"
               />
               {mode === "signup" && (
-                <small>
+                <small id="username-hint">
                   Use de 3 a 32 letras sem acentos, números ou sublinhados.
                 </small>
               )}
               <label htmlFor="password">Senha</label>
               <input
+                className="min-h-11!"
                 key={mode}
                 type="password"
                 id="password"
@@ -140,7 +150,7 @@ function Home() {
                 {mode === "login" ? "Criar conta" : "Já tenho uma conta"}
               </Button>
             </form>
-            <p className="auth-notice" aria-live="polite">
+            <p className="auth-notice" role="status" aria-live="polite">
               {notice}
             </p>
           </div>

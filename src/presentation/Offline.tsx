@@ -1,5 +1,10 @@
 "use client";
 import { useEffect } from "react";
+
+/**
+ * Registro do service worker (abertura offline). O aviso visual de
+ * "sem conexão" vive na página; aqui não há UI para não duplicar live regions.
+ */
 export function Offline() {
   useEffect(() => {
     if (

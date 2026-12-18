@@ -1,0 +1,98 @@
+/* Sidebar: rail de servidores, canais e dock do usuário (legado). */
+@layer components {
+/* Servidores, canais e conta */
+.workspace {
+  padding: 0;
+  width: 100%;
+  min-height: 0;
+  background: var(--surface-raised);
+}
+.server-rail .home-space {
+  background: url("/serra.svg") 68% center/cover;
+}
+.server-rail button::before {
+  content: "";
+  position: absolute;
+  height: 0;
+  border-radius: 0 6px 6px 0;
+  transition: height 0.16s;
+}
+@media (hover: hover) {
+  .server-rail button:hover::before {
+    height: 18px;
+  }
+}
+.server-picker {
+  background:
+    linear-gradient(#0d102890, transparent 55%),
+    url("/serra.svg") center/cover;
+}
+.server-picker select {
+  display: none;
+}
+.server-picker span,
+.channel-nav span,
+.user-dock strong,
+.channel-heading h1 {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.server-picker svg,
+.channel-heading svg,
+.channel-nav svg,
+.avatar {
+  flex: none;
+}
+.server-picker b {
+  background: #b32a3c;
+  border-radius: 20px;
+  padding: 2px 7px;
+}
+.member-list h2,
+.feed h3 {
+  color: var(--quiet);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+}
+.community-heading [aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.channel-nav svg,
+.channel-heading svg {
+  color: #a0a4ae;
+}
+@media (hover: hover) {
+  .channel-nav .app-button:hover:not(:disabled) {
+    background: #2b2c34;
+  }
+}
+.channel-nav[data-collapsed="true"] button[aria-pressed="false"] {
+  display: none;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: white;
+  font-weight: 650;
+}
+.user-dock .avatar,
+.member-list .avatar {
+  position: relative;
+}
+.user-dock > div {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+  font-size: var(--font-size-sm);
+}
+.user-dock .app-button {
+  padding: 0;
+}
+}

@@ -1,0 +1,135 @@
+/* Perfil e configurações: navegação, exportação e servidor ativo. */
+@layer components {
+/* Perfil, comunidade e exportação */
+.settings-nav [role="tablist"] {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--line);
+}
+.settings-nav button,
+.settings-actions,
+.exit-confirm,
+.export-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-nav button {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  padding: 0 12px;
+  white-space: nowrap;
+  min-height: 44px;
+  border-radius: 8px;
+}
+@media (hover: hover) {
+  .settings-nav button:hover,
+  .export-option:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+}
+.settings-nav [aria-selected="true"] {
+  color: white;
+  background: #363851;
+}
+.settings-nav [aria-selected="true"] svg,
+.export-option svg:first-child {
+  color: #bac1ff;
+}
+.community-sections {
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.community-sections [role="tabpanel"] > h3:first-child {
+  margin-top: 0;
+}
+.export-option {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.export-option small,
+.community-sections [role="tabpanel"] > p,
+.active-server > p {
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  font-weight: 400;
+}
+.settings-actions,
+.exit-confirm {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.settings-footer {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  overflow: auto;
+}
+.exit-confirm {
+  margin-top: 0;
+}
+.exit-confirm p {
+  flex: 1 1 200px;
+  font-size: var(--font-size-sm);
+}
+.exit-now {
+  background: #b52941;
+}
+.export-option {
+  margin-top: 12px;
+  text-align: left;
+  padding: 14px;
+  cursor: pointer;
+  width: 100%;
+}
+.export-option svg {
+  flex: none;
+}
+.export-option span {
+  flex: 1;
+}
+.export-option small {
+  display: block;
+}
+.active-server {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 480px) {
+  .settings-nav button {
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .settings-nav button svg {
+    width: 16px;
+  }
+  .settings-actions {
+    gap: 4px;
+  }
+  .settings-actions button {
+    padding-inline: 10px;
+  }
+  .channel-search input:placeholder-shown:not(:focus) {
+    width: 40px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+  .channel-search input:not(:focus)::placeholder {
+    color: transparent;
+  }
+  .channel-search:not(:focus-within) svg {
+    width: 20px;
+    height: 20px;
+    right: 10px;
+  }
+}
+}

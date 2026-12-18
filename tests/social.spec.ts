@@ -14,14 +14,13 @@ test("reage, edita, cita e mantém o status", async ({ page }) => {
   await page.locator("article").filter({ hasText: "Outra pergunta" }).hover();
   await page.getByTitle("Responder", { exact: true }).click();
   await expect(input).toHaveValue(/Outra pergunta/);
-  await page
-    .getByRole("combobox", { name: "Status", exact: true })
-    .selectOption("Ausente");
+  await page.getByRole("button", { name: /Status: .*Alterar status/ }).click();
+  await page.getByRole("menuitemradio", { name: "Ausente" }).click();
   await expect(
-    page.getByRole("combobox", { name: "Status", exact: true }),
-  ).toHaveValue("Ausente");
+    page.getByRole("button", { name: "Status: Ausente. Alterar status" }),
+  ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("combobox", { name: "Status", exact: true }),
-  ).toHaveValue("Ausente");
+    page.getByRole("button", { name: "Status: Ausente. Alterar status" }),
+  ).toBeVisible();
 });

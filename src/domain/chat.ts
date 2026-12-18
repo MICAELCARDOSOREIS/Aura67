@@ -20,15 +20,24 @@ export interface Repository {
   change?(action: Change): Promise<void>;
   save(d: Draft): Promise<void>;
   list(room: string): Promise<Message[]>;
+  search?(room: string, term: string): Promise<Message[]>;
   remove?(id: string): Promise<void>;
 }
+const roomSchema = z.union([z.enum(rooms), z.uuid()]);
 export class Chat {
   constructor(private repo: Repository) {}
   async send(room: string, body: string, id: string) {
     await this.repo.save(draft.parse({ room, body, id }));
   }
   history(room: string) {
-    return this.repo.list(z.union([z.enum(rooms), z.uuid()]).parse(room));
+    return this.repo.list(roomSchema.parse(room));
+  }
+  search(room: string, term: string) {
+    if (!this.repo.search) throw Error("Busca indisponível");
+    return this.repo.search(
+      roomSchema.parse(room),
+      z.string().trim().min(1).max(2000).parse(term),
+    );
   }
   async change(action: Change) {
     if (!this.repo.change) throw Error("Alteração indisponível");

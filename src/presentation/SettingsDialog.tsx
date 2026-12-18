@@ -150,6 +150,7 @@ export function SettingsDialog({
       <p
         className="community-notice flex-none text-sm text-muted"
         role="status"
+        hidden={!notice}
       >
         {notice}
       </p>

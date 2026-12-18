@@ -70,6 +70,7 @@ export function Call({
   }
   const noVideo =
     vm.ready &&
+    vm.direct &&
     !vm.media.video &&
     !vm.media.screen &&
     (vm.media.videoPeers ?? 0) === 0;
@@ -425,17 +426,6 @@ export function Call({
                   </span>
                 </div>
               ))}
-            </div>
-          )}
-          {vm.ready && vm.media.peers === 0 && !vm.media.video && !vm.media.screen && (
-            <div className="grid justify-items-center gap-2 rounded-2xl bg-[#17181e] px-7 py-5 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
-                {Array.from(nickname)[0]?.toUpperCase()}
-              </span>
-              <strong>{nickname}</strong>
-              <span className="text-sm text-muted">
-                {vm.notice.includes("Câmera bloqueada") ? "Câmera bloqueada pelo navegador" : "Câmera desligada"}
-              </span>
             </div>
           )}
           {vm.active && !vm.ready && (
