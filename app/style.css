@@ -501,8 +501,7 @@ input::placeholder {
   color: var(--muted);
 }
 
-.community-dialog,
-.call-dialog {
+.community-dialog {
   width: min(560px, calc(100vw - 32px));
   max-height: 88dvh;
   overflow-y: auto;
@@ -516,8 +515,7 @@ input::placeholder {
   box-shadow: 0 24px 80px rgb(0 0 0 / 48%);
 }
 
-.community-dialog::backdrop,
-.call-dialog::backdrop {
+.community-dialog::backdrop {
   background: rgb(12 12 16 / 76%);
   backdrop-filter: blur(5px);
 }
@@ -617,18 +615,6 @@ input::placeholder {
   margin-top: 10px;
 }
 
-.call-dialog {
-  width: min(960px, calc(100vw - 32px));
-}
-.call-dialog[data-active="true"] {
-  display: flex;
-  flex-direction: column;
-  width: min(1440px, calc(100vw - 32px));
-  height: calc(100dvh - 32px);
-  max-height: none;
-  overflow: hidden;
-}
-
 .call-notice {
   min-height: 24px;
   color: var(--muted);
@@ -650,8 +636,7 @@ input::placeholder {
     grid-template-columns: 1fr;
   }
 
-  .community-dialog,
-  .call-dialog {
+  .community-dialog {
     padding: 18px;
   }
 
@@ -686,8 +671,7 @@ input::placeholder {
   .app-button,
   .composer,
   .auth-panel,
-  .community-dialog,
-  .call-dialog {
+  .community-dialog {
     border: 1px solid ButtonText;
   }
 }
@@ -1808,7 +1792,7 @@ input::placeholder {
 
 .call-intro,
 .call-controls,
-.call-dialog .consent-banner {
+.channel-call .consent-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1850,7 +1834,7 @@ input::placeholder {
   color: var(--ink);
 }
 .call-dialog-head,
-.call-dialog .conversation-actions {
+.channel-call .conversation-actions {
   flex-wrap: wrap;
 }
 .direct-grid {
@@ -2049,21 +2033,41 @@ input::placeholder {
 }
 
 /* Entrada da chamada e transmissão */
-.call-dialog[data-active="false"] {
-  width: min(520px, calc(100vw - 24px));
+.chat-stream[hidden], .channel-search[hidden], .channel-call .call-stage[hidden] {
+  display: none;
 }
-.call-dialog .eyebrow {
+.channel-call {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: #08090c;
+}
+.channel-call[data-active="false"] {
+  display: flex;
+  background: var(--surface-raised);
+}
+.channel-call[data-active="false"] .call-player {
+  margin: auto;
+  width: min(100%, 520px);
+  padding: 20px;
+}
+.channel-call .call-dialog-head {
+  flex-wrap: wrap;
+
+}
+.channel-call .eyebrow {
   color: var(--quiet);
   font-size: 13px;
 }
-.call-dialog .call-intro {
+.channel-call .call-intro {
   padding-bottom: 0;
 }
 .call-intro p {
   color: var(--muted);
   font-size: 14px;
 }
-.call-dialog .call-notice:empty {
+.channel-call .call-notice:empty {
   display: none;
 }
 .call-modes,
@@ -2094,28 +2098,28 @@ input::placeholder {
 .call-modes svg {
   color: #bdc4ff;
 }
-.call-dialog .conversation-actions {
+.channel-call .conversation-actions {
   gap: 6px;
 }
-.call-dialog .stop-live {
+.channel-call .stop-live {
   background: #ad2441;
 }
-.call-dialog .consent-banner {
+.channel-call .consent-banner {
   padding: 16px;
 }
-.call-dialog .consent-banner h3 {
+.channel-call .consent-banner h3 {
   font-weight: 650;
 }
-.call-dialog .auth-actions {
+.channel-call .auth-actions {
   flex-wrap: wrap;
 }
-.call-dialog .call-stage {
+.channel-call .call-stage {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
 }
-.call-dialog .live-status {
+.channel-call .live-status {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -2155,26 +2159,21 @@ input::placeholder {
 .call-stage .direct-grid:not(:has(video:not([hidden]))) {
   display: none;
 }
-.call-dialog .call-notice {
+.channel-call .call-notice {
   margin: 12px 0;
 }
 @media (max-width: 480px) {
-  .call-dialog[data-active="true"] {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-  }
-  .call-dialog[data-active="true"] .call-dialog-head {
+  .channel-call[data-active="true"] .call-dialog-head {
     padding-bottom: 10px;
   }
-  .call-dialog[data-active="true"] .call-dialog-head h2 {
+  .channel-call[data-active="true"] .call-dialog-head h2 {
     font-size: 18px;
   }
-  .call-dialog[data-active="true"] .call-controls {
+  .channel-call[data-active="true"] .call-controls {
     gap: 4px;
     padding-block: 8px;
   }
-  .call-dialog[data-active="true"] .live-status {
+  .channel-call[data-active="true"] .live-status {
     margin-block: 8px;
     padding: 10px;
   }
@@ -2183,22 +2182,13 @@ input::placeholder {
     gap: 8px;
     font-size: 15px;
   }
-  .call-dialog .conversation-actions .app-button,
+  .channel-call .conversation-actions .app-button,
   .call-controls .app-button {
     padding-inline: 10px;
   }
 }
 
-.call-dialog[open][data-active="true"] {
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-.call-dialog:not([open]) { display: none; }
-.call-dialog[data-active="true"] .call-player {
+.channel-call[data-active="true"] .call-player {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -2209,7 +2199,7 @@ input::placeholder {
   gap: 6px;
 }
 .call-player > * { flex-shrink: 0; }
-.call-dialog[data-active="true"] .call-player .call-dialog-head {
+.channel-call[data-active="true"] .call-player .call-dialog-head {
   padding: 0;
   border: none;
   gap: 6px;
@@ -2224,13 +2214,13 @@ input::placeholder {
 }
 .call-player .call-controls button { border-radius: 24px; background: #292b32; }
 .call-player .call-controls button[aria-pressed=true] { background: #31584b; }
-.call-dialog .call-player .call-stage {
+.channel-call .call-player .call-stage {
   background: black;
   border: none;
   min-height: min(42dvh, 280px);
 }
 .call-stage rtk-meeting { display: block; width: 100%; height: 100%; min-width: 0; }
-.call-dialog .call-player .live-status {
+.channel-call .call-player .live-status {
   margin: 0;
   padding: 5px 10px;
   align-items: center;

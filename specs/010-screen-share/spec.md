@@ -18,4 +18,4 @@ Seguir work/active/aura1000.md e ADR 0002. Selecionar tela, jogo ou vídeo antes
 - Transmissões destinadas a público amplo devem usar um fluxo de broadcast independente da sala interativa, com vídeo para assistir e sem exigir que cada espectador entre como participante de videoconferência. O segredo de ingestão não pode ser enviado ao público nem armazenado no cliente.
 - A transmissão ampla exige consentimento explícito, indicação clara de ao vivo/encerrado e ação para encerrar; a saída da chamada ou revogação do consentimento encerra a publicação quando o cliente for o publicador.
 
-- A chamada ocupa a janela e oferece tela cheia quando disponível. No modo direto, selecionar um vídeo alterna entre destaque com miniaturas e grade. Câmera e voz são opcionais. O RealtimeKit mantém seus controles de mídia.
+- A chamada substitui o histórico dentro do canal, preserva a navegação e o rascunho e oferece tela cheia opcional. Sair restaura o chat. Trocar de canal encerra a chamada. No modo direto, selecionar um vídeo alterna entre destaque com miniaturas e grade. Câmera e voz são opcionais. O RealtimeKit mantém seus controles de mídia.

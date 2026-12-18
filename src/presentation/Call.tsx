@@ -29,7 +29,6 @@ import {
   type ShareMode,
 } from "../domain/call";
 function useCall(room: string) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const session = useRef<CallSession | null>(null);
   const [media, setMedia] = useState(idleMedia);
@@ -109,7 +108,6 @@ function useCall(room: string) {
     tell("");
   }
   return {
-    dialog,
     mount,
     notice,
     ready,
@@ -159,19 +157,9 @@ function useCall(room: string) {
     cancelScreenShare: () => setConsent(revokeConsent()),
     confirmScreenShare,
     stopScreenShare,
-    open: () => {
-      choose("video");
-      dialog.current?.showModal();
-      tell("");
-      setMedia(idleMedia);
-    },
-    close: () => {
-      setConsent(revokeConsent());
-      setActive(false);
-    },
   };
 }
-export function Call({ room }: { room: string }) {
+export function Call({ room, onLeave }: { room: string; onLeave: () => void }) {
   const vm = useCall(room);
   const player = useRef<HTMLDivElement>(null);
   const [fullError, setFullError] = useState(false);
@@ -186,24 +174,9 @@ export function Call({ room }: { room: string }) {
     if (full) await document.exitFullscreen();
     else await player.current?.requestFullscreen();
   }
-  if (process.env.NEXT_PUBLIC_CALLS !== "true") return null;
   return (
-    <>
-      <Button variant="ghost" title="Chamada" onClick={vm.open}>
-        <Video size={16} />
-        Chamada
-      </Button>
-      <dialog
-        className="call-dialog"
-        data-active={vm.active}
-        aria-labelledby="call-dialog-title"
-        ref={vm.dialog}
-        onClose={() => {
-          if (document.fullscreenElement === player.current) void document.exitFullscreen();
-          setFullError(false);
-          vm.close();
-        }}
-      >
+      <section className="channel-call" data-active={vm.active}
+        aria-labelledby="call-dialog-title">
         <div className="call-player" ref={player}>
         <div className="call-dialog-head">
           <div>
@@ -246,7 +219,10 @@ export function Call({ room }: { room: string }) {
                 {vm.game ? "Parar transmissão" : "Parar compartilhamento"}
               </Button>
             )}
-            <Button variant="ghost" onClick={() => vm.dialog.current?.close()}>
+            <Button variant="ghost" onClick={() => {
+              if (document.fullscreenElement === player.current) void document.exitFullscreen();
+              onLeave();
+            }}>
               {vm.active ? (
                 "Sair da chamada"
               ) : (
@@ -286,7 +262,7 @@ export function Call({ room }: { room: string }) {
             <p>
               O modo direto aceita até quatro pessoas e pode revelar seu endereço IP aos participantes.
             </p>
-            <Button className="join-call" onClick={vm.enter}>
+            <Button autoFocus className="join-call" onClick={vm.enter}>
               Entrar na chamada
             </Button>
           </div>
@@ -427,7 +403,6 @@ export function Call({ room }: { room: string }) {
         <p className="call-notice" role="status">{fullError ? "Tela cheia indisponível neste navegador." : vm.notice}</p>
         <div hidden={!vm.active} ref={vm.mount} className="call-stage" />
         </div>
-      </dialog>
-    </>
+      </section>
   );
 }

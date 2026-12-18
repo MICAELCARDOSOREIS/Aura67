@@ -7,6 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
+  Video,
   SendHorizontal,
   Hash,
   AtSign,
@@ -55,6 +56,7 @@ function Conversation({
     room,
   );
   const [panel, setPanel] = useState<"members" | null>(null);
+  const [calling, setCalling] = useState(false);
   const showMembers = panel === "members";
   const [copied, setCopied] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
@@ -68,6 +70,11 @@ function Conversation({
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (document.querySelector("dialog[open], :popover-open")) return;
+      if (e.key === "Escape" && musicOpen) {
+        toggleMusic();
+        actions.current?.querySelector<HTMLButtonElement>(".music-toggle")?.focus();
+        return;
+      }
       if (e.key === "Escape" && panel) {
         actions.current
           ?.querySelector<HTMLButtonElement>(
@@ -79,7 +86,7 @@ function Conversation({
     }
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
-  }, [panel]);
+  }, [panel, musicOpen, toggleMusic]);
   const [filter, setFilter] = useState("");
   const term = filter.trim().toLocaleLowerCase("pt-BR");
   const visible = query.data?.filter((m) =>
@@ -128,11 +135,21 @@ function Conversation({
           <h1 id={`channel-${room}`}>{title}</h1>
         </div>
         <div className="conversation-actions" ref={actions}>
-          {user !== "local" && <Call room={room} />}
+          {user !== "local" && process.env.NEXT_PUBLIC_CALLS === "true" && (
+            <Button variant="ghost" title="Chamada" aria-label="Chamada"
+              aria-expanded={calling} disabled={calling}
+              onClick={() => {
+                setPanel(null);
+                if (musicOpen) toggleMusic();
+                setCalling(true);
+              }}>
+              <Video size={20} />
+            </Button>
+          )}
           <Music
             room={room}
             open={musicOpen}
-            toggle={toggleMusic}
+            toggle={() => { setPanel(null); toggleMusic(); }}
           />
           {!direct && (
             <Button
@@ -140,12 +157,15 @@ function Conversation({
               title="Membros"
               aria-label="Mostrar membros"
               aria-pressed={showMembers}
-              onClick={() => setPanel(showMembers ? null : "members")}
+              onClick={() => {
+                if (musicOpen) toggleMusic();
+                setPanel(showMembers ? null : "members");
+              }}
             >
               <Users size={21} />
             </Button>
           )}
-          <label className="channel-search">
+          <label className="channel-search" hidden={calling}>
             <input
               type="search"
               onKeyDown={(e) => {
@@ -165,7 +185,11 @@ function Conversation({
         </div>
       </div>
       <div className="chat-body">
-        <div className="chat-stream">
+        {calling && <Call room={room} onLeave={() => {
+          setCalling(false);
+          requestAnimationFrame(() => input.current?.focus());
+        }} />}
+        <div className="chat-stream" hidden={calling}>
           {term && (
             <div className="search-summary" role="status">
               <span>
