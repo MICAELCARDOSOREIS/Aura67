@@ -1,0 +1,76 @@
+/* Autenticação: painel de entrada e ações da conta. */
+@layer components {
+.auth-panel {
+  width: min(100%, 476px);
+  margin: auto;
+  padding: clamp(24px, 5vw, 44px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: start;
+}
+
+.welcome.auth-panel {
+  text-align: center;
+  background: var(--surface-raised);
+  padding: 32px;
+}
+.auth-panel h1 {
+  max-width: none;
+  font-size: 25px;
+}
+.auth-form label {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.auth-form input {
+  border-radius: 5px;
+}
+.auth-form .app-button {
+  border-radius: 5px;
+}
+.auth-description {
+  font-size: var(--font-size-md);
+}
+.community-content > .welcome {
+  padding: 20px;
+  overflow: auto;
+}
+.community-content > .welcome button {
+  margin-top: 18px;
+}
+.auth-form {
+  text-align: start;
+  display: grid;
+  gap: 9px;
+  margin-top: 24px;
+}
+
+.auth-notice:empty {
+  display: none;
+}
+
+.auth-form .app-button {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.auth-notice {
+  min-height: 24px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.auth-panel[role="status"] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+}
+}

@@ -1,0 +1,24 @@
+/* Responsividade da camada profissional (breakpoints finais). */
+@layer components {
+/* ---------- Responsividade ---------- */
+@media (max-width: 1100px) {
+  .member-list { width: 220px; }
+  .channel-search input { width: 120px; }
+  .channel-search input:focus { width: 190px; }
+}
+@media (max-width: 800px) {
+  .server-rail { width: auto; background: var(--bg-rail); }
+  .server-rail :is(a, button) { width: 40px; height: 40px; }
+  .toolbar { background: var(--bg-sidebar); }
+  .channel-nav { background: var(--bg-sidebar); padding: 4px 6px; }
+  .channel-nav .app-button { min-height: 40px; font-size: var(--font-size-md); }
+  .conversation-head { padding: 0 8px; }
+  .channel-search input { width: 92px; font-size: var(--font-size-base); }
+  .message { padding-inline: 12px; }
+  .composer { margin-inline: 8px; border-radius: var(--radius-md); }
+  .member-list { width: min(260px, 82vw); box-shadow: var(--shadow-pop); }
+  .call-player .call-controls button { min-width: 44px; min-height: 44px; }
+  .channel-call .call-player .call-stage { min-height: min(40dvh, 260px); border-radius: var(--radius-md); }
+  .call-stage > .direct-grid { grid-template-columns: 1fr; padding: 6px; gap: 6px; }
+}
+}

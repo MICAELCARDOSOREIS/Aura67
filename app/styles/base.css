@@ -1,0 +1,273 @@
+/* Base: reset, botões, formulários, feed, mensagens e composer (legado). */
+@layer components {
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body:has(.auth-panel) {
+  background:
+    linear-gradient(#17163455, #17163466),
+    url("/serra.svg") center/cover fixed;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+.brand-word span {
+  color: #bac1ff;
+}
+
+.connection-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #78614b;
+  border-radius: 12px;
+  background: #2b241b;
+  color: #ffe4c1;
+  font-size: var(--font-size-sm);
+}
+
+.connection-state::before,
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #e7b66e;
+  content: "";
+}
+
+.auth-form label,
+.community-form label,
+.queue-form label,
+.composer-field label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.app-button {
+  border: 1px solid transparent;
+  padding: 0 15px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  line-height: 1.25;
+  text-decoration: none;
+  transition-property: color, background-color, border-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.app-button--primary {
+  color: var(--on-accent);
+}
+
+.app-button[aria-pressed="true"] {
+  border-color: #50525b;
+  background: #34353e;
+  color: #bac1ff;
+}
+
+.app-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.app-button:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .app-button--primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .app-button--ghost:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+}
+
+.app-button--primary:active:not(:disabled) {
+  background: #3c45a5;
+}
+
+.app-button--ghost:active:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.auth-panel h1 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.queue {
+  position: absolute;
+  z-index: 20;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(62dvh, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 42%);
+}
+
+.queue-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.queue-form label {
+  grid-column: 1 / -1;
+}
+
+.feed {
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.feed > p {
+  margin: 8px 0;
+  color: var(--muted);
+}
+
+.feed > .message:first-child {
+  margin-top: auto;
+}
+.message-meta {
+  display: flex;
+  min-height: 24px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.message-meta time {
+  font-variant-numeric: tabular-nums;
+}
+
+.message-body {
+  white-space: pre-wrap;
+}
+
+.landscape {
+  width: min(100%, 370px);
+  height: clamp(100px, 22dvh, 185px);
+  margin: 0 auto 14px;
+}
+
+.welcome {
+  width: 100%;
+  margin: auto;
+  text-align: center;
+}
+
+.welcome h2,
+.welcome h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.welcome > p:not(.eyebrow) {
+  max-width: 54ch;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: var(--font-size-base);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.composer-field {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.composer-field label {
+  color: var(--quiet);
+}
+
+.composer-field textarea,
+.auth-form input,
+.community-form input,
+.queue-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 12px;
+  background: #141519;
+  color: var(--ink);
+  font-size: var(--font-size-base);
+}
+
+.composer-field textarea {
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+  font: inherit;
+  line-height: 24px;
+  resize: none;
+  field-sizing: content;
+  max-height: min(30dvh, 204px);
+  background: transparent;
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: #bfc2ca;
+  opacity: 1;
+}
+
+.composer .app-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.send-state {
+  margin: 8px 4px 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.send-state--error,
+.queue [role="alert"] {
+  color: var(--danger);
+}
+}

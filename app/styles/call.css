@@ -1,0 +1,461 @@
+/* Chamada: palco, grade de vídeo, controles e convites.
+   Este arquivo entra ANTES de professional.css/responsive.css na cascata
+   (app/style.css), então as regras da grade usam especificidade maior
+   (.channel-call .call-stage .direct-grid…) para não serem anuladas por
+   regras legadas de lá — em especial `.video-frame:has(video[hidden])`
+   (sumia com o tile de quem estava sem câmera) e o min-height do palco.
+   O visual dos elementos React vive nos utilitários do Call.tsx, que
+   estão na camada utilities e vencem esta camada components. */
+@layer components {
+/* ---------- Estrutura: palco ocupa a altura disponível ---------- */
+.channel-call .call-stage[hidden],
+.chat-stream[hidden],
+.channel-search[hidden] {
+  display: none;
+}
+.channel-call .call-notice:empty {
+  display: none;
+}
+.channel-call[data-active="true"] .call-player {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  width: 100%;
+}
+.channel-call .call-player:fullscreen {
+  height: 100%;
+  background: #08090c;
+}
+/* Ordem visual: cabeçalho/banners, palco (flex-1), qualidade, controles. */
+.channel-call .call-player .call-stage {
+  order: 1;
+}
+.channel-call .call-player .quality-menu {
+  order: 2;
+}
+.channel-call .call-player .call-controls {
+  order: 3;
+}
+.channel-call .call-player .call-controls > button {
+  flex: none;
+  padding: 0;
+}
+.call-miniplayer .app-button,
+.call-miniplayer button {
+  flex: none;
+}
+/* Mount do SDK (direct-grid ou rtk-meeting): preenche o palco. */
+.channel-call .call-stage .call-mount > * {
+  min-width: 0;
+  min-height: 0;
+}
+.channel-call .call-stage rtk-meeting {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- Grade: um tile por participante, sem sobreposição ----------
+   data-count/data-live-count vêm de directCall.ts (report()).
+   1: tela cheia · 2: lado a lado · 3: 2+1 · 4: 2×2 · 5+: auto-fit.
+   Destaque (pinned) ou uma única tela compartilhada viram spotlight
+   com os demais tiles numa faixa inferior. */
+.channel-call .call-stage .direct-grid {
+  display: grid;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+}
+.channel-call .call-stage .direct-grid[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.channel-call .call-stage .direct-grid[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.channel-call .call-stage .direct-grid[data-count="3"],
+.channel-call .call-stage .direct-grid[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.channel-call
+  .call-stage
+  .direct-grid[data-count="3"]
+  > .video-frame:nth-child(3) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .channel-call .call-stage .direct-grid {
+    gap: 6px;
+  }
+  .channel-call .call-stage .direct-grid[data-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) and (min-aspect-ratio: 2/1) {
+  .channel-call .call-stage .direct-grid[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .channel-call
+    .call-stage
+    .direct-grid[data-count="3"]
+    > .video-frame:nth-child(3) {
+    grid-column: auto;
+  }
+  .channel-call .call-stage .direct-grid[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+/* Spotlight: pinned manual ou única tela compartilhada (sem pinned). */
+.channel-call
+  .call-stage
+  .direct-grid:has(> .video-frame[data-pinned="true"]),
+.channel-call
+  .call-stage
+  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+    :has(> .video-frame[data-pinned="true"])
+  ) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) minmax(64px, min(24%, 160px));
+  grid-auto-rows: minmax(64px, min(24%, 160px));
+  grid-auto-flow: dense;
+}
+.channel-call
+  .call-stage
+  .direct-grid[data-count="1"]:has(> .video-frame[data-pinned="true"]) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.channel-call
+  .call-stage
+  .direct-grid[data-count="2"]:has(> .video-frame[data-pinned="true"]),
+.channel-call
+  .call-stage
+  .direct-grid[data-count="2"][data-live-count="1"]:not(
+    :has(> .video-frame[data-pinned="true"])
+  ) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.channel-call
+  .call-stage
+  .direct-grid[data-count="3"]:has(> .video-frame[data-pinned="true"]),
+.channel-call
+  .call-stage
+  .direct-grid[data-count="3"][data-live-count="1"]:not(
+    :has(> .video-frame[data-pinned="true"])
+  ) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.channel-call
+  .call-stage
+  .direct-grid:not([data-count="1"]):has(
+    > .video-frame[data-pinned="true"]
+  )
+  > .video-frame[data-pinned="true"],
+.channel-call
+  .call-stage
+  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+    :has(> .video-frame[data-pinned="true"])
+  )
+  > .video-frame[data-live="true"] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.channel-call
+  .call-stage
+  .direct-grid:has(> .video-frame[data-pinned="true"])
+  > .video-frame:not([data-pinned="true"]),
+.channel-call
+  .call-stage
+  .direct-grid[data-live-count="1"]:not([data-count="1"]):not(
+    :has(> .video-frame[data-pinned="true"])
+  )
+  > .video-frame:not([data-live="true"]) {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+/* ---------- Tile ---------- */
+.channel-call .call-stage .direct-grid .video-frame {
+  position: relative;
+  container-type: size;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: #1e1f22;
+}
+/* Câmera desligada não some com o participante: o placeholder ocupa
+   o tile (anula o display:none legado de professional.css). */
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame:has(> video[hidden]) {
+  display: grid;
+}
+.channel-call .call-stage .direct-grid .video-frame[data-speaking="true"] {
+  outline: 2px solid var(--cyan, #57c8e8);
+  outline-offset: -2px;
+}
+.channel-call .call-stage .direct-grid .video-frame:focus-within {
+  outline: 2px solid var(--cyan, #57c8e8);
+  outline-offset: -2px;
+}
+.channel-call .call-stage .direct-grid video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  background: #1e1f22;
+  border-radius: inherit;
+  cursor: pointer;
+}
+.channel-call .call-stage .direct-grid video[data-live] {
+  object-fit: contain;
+  background: #000;
+}
+.channel-call .call-stage .direct-grid video[hidden] {
+  display: none;
+}
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame
+  video:is([data-angle="90"], [data-angle="270"]) {
+  width: 100cqh;
+  height: 100cqw;
+  max-width: none;
+  max-height: none;
+  justify-self: center;
+  align-self: center;
+}
+
+/* Placeholder: avatar + nome + estado, escalando com o tile (cqh). */
+.channel-call .call-stage .direct-grid .video-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  width: auto;
+  min-height: 0;
+  padding: clamp(8px, 4cqh, 16px);
+  overflow: hidden;
+  color: var(--ink);
+  text-align: center;
+  background: radial-gradient(ellipse at center, #292b3a 0, #17181e 70%);
+  cursor: pointer;
+}
+.channel-call .call-stage .direct-grid .video-placeholder[hidden] {
+  display: none;
+}
+.channel-call .call-stage .direct-grid .video-placeholder-avatar {
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 26cqh, 80px);
+  height: clamp(32px, 26cqh, 80px);
+  border-radius: 50%;
+  background: linear-gradient(140deg, #5b5bd6, #57c8e8);
+  color: #fff;
+  font-size: clamp(18px, 14cqh, 32px);
+  font-weight: 700;
+}
+.channel-call .call-stage .direct-grid .video-placeholder-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(13px, 4.5cqh, 16px);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channel-call .call-stage .direct-grid .video-placeholder-state {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Etiqueta de nome sobre o vídeo; some quando o placeholder aparece. */
+.channel-call .call-stage .direct-grid .video-name {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame:has(> .video-placeholder:not([hidden]))
+  .video-name {
+  display: none;
+}
+
+/* Ações do tile: destacar (esquerda) e girar transmissão (direita). */
+.channel-call .call-stage .direct-grid .pin-stream,
+.channel-call .call-stage .direct-grid .rotate-stream {
+  position: absolute;
+  top: 8px;
+  z-index: 3;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  background: rgb(20 21 27 / 85%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.channel-call .call-stage .direct-grid .pin-stream {
+  left: 8px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+.channel-call .call-stage .direct-grid .rotate-stream {
+  right: 8px;
+}
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame:not([data-live="true"])
+  .rotate-stream {
+  display: none;
+}
+.channel-call .call-stage .direct-grid .video-frame:hover .pin-stream,
+.channel-call .call-stage .direct-grid .video-frame:focus-within .pin-stream,
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame[data-pinned="true"]
+  .pin-stream {
+  opacity: 1;
+}
+.channel-call
+  .call-stage
+  .direct-grid
+  .video-frame[data-pinned="true"]
+  .pin-stream {
+  background: var(--accent, #505bd5);
+}
+@media (hover: none) {
+  .channel-call .call-stage .direct-grid .pin-stream {
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel-call .call-stage .direct-grid .pin-stream {
+    transition: none;
+  }
+}
+
+/* Tile pequeno (faixa do spotlight/mobile): placeholder enxuto e sem
+   botão Destacar sobreposto ao Girar — tocar no tile ainda destaca. */
+@container (max-height: 120px) {
+  .channel-call .call-stage .direct-grid .video-placeholder-state {
+    display: none;
+  }
+}
+@container (max-width: 170px) {
+  .channel-call .call-stage .direct-grid .pin-stream {
+    display: none;
+  }
+  .channel-call .call-stage .direct-grid .video-name {
+    font-size: 11px;
+  }
+}
+
+.server-action {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.server-action + .server-action {
+  margin-top: 12px;
+}
+.community-sections .server-action h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  font-size: var(--font-size-base);
+  font-weight: 650;
+}
+.server-action h3 svg {
+  color: #b8beff;
+}
+.server-action + .server-action h3 svg {
+  color: #77d8ba;
+}
+.server-action .community-form label,
+.invite-tools p {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.invite-tools {
+  margin: 16px 0;
+  background: linear-gradient(115deg, #2e304b, var(--surface));
+}
+.invite-tools input {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 44px;
+  background: var(--canvas);
+  border: 1px solid #828592;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: var(--ink);
+}
+.invite-tools > div {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.invite-tools [role="status"] {
+  margin-top: 8px;
+  color: #a4e5cd;
+}
+@media (max-width: 480px) {
+  .server-action {
+    padding: 12px;
+  }
+  .invite-tools button {
+    flex: 1 1 auto;
+  }
+}
+}

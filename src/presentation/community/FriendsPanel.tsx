@@ -11,6 +11,18 @@ import {
 import { Button } from "../button";
 import type { useCommunity } from "../useCommunity";
 import type { Directory, Profile } from "../../domain/community";
+import {
+  Avatar,
+  Badge,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  Input,
+  Notice,
+  SectionHeader,
+  Select,
+} from "../ui";
 
 type Contact = Directory["contacts"][number];
 
@@ -41,6 +53,7 @@ export function FriendsPanel({
 }) {
   const [selectedPerson, setSelectedPerson] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
+  const [declining, setDeclining] = useState<string | null>(null);
   const visiblePeople = people.filter((person) =>
     person.nickname
       .toLocaleLowerCase("pt-BR")
@@ -69,19 +82,26 @@ export function FriendsPanel({
 
   return (
     <div className="friends-panel grid min-w-0 gap-4">
-      <section className="friend-pass" aria-labelledby="friend-profile-title">
-        <div className="pass-head">
-          <span className="avatar" aria-hidden="true">
-            {Array.from(nickname)[0]?.toUpperCase()}
-          </span>
-          <div className="pass-identity">
-            <strong id="friend-profile-title" dir="auto">
+      <section
+        className="friend-pass overflow-hidden rounded-3xl border border-line bg-[linear-gradient(130deg,rgb(80_91_213/30%),rgb(87_200_232/12%)_60%,transparent)] shadow-[var(--shadow-pop)]"
+        aria-labelledby="friend-profile-title"
+      >
+        <div className="pass-head flex flex-wrap items-center gap-3 p-4 pb-3">
+          <Avatar name={nickname} size="lg" status="Online" decorative />
+          <div className="pass-identity min-w-0 flex-1">
+            <strong
+              id="friend-profile-title"
+              dir="auto"
+              className="block truncate text-lg leading-6"
+            >
               {nickname}
             </strong>
-            <p>Compartilhe seu ID para receber pedidos de amizade.</p>
+            <p className="m-0 text-sm leading-5 text-muted">
+              Compartilhe seu ID para receber pedidos de amizade.
+            </p>
           </div>
-          <div className="pass-actions">
-            <Button variant="ghost" onClick={copyId}>
+          <div className="pass-actions flex flex-wrap gap-2">
+            <Button variant="subtle" onClick={copyId}>
               {copyNotice === "ID copiado." ? (
                 <Check size={16} aria-hidden="true" />
               ) : (
@@ -90,17 +110,23 @@ export function FriendsPanel({
               {copyNotice === "ID copiado." ? "Copiado" : "Copiar ID"}
             </Button>
             {typeof navigator.share === "function" && (
-              <Button variant="ghost" onClick={shareId}>
+              <Button variant="outline" onClick={shareId}>
                 <Share2 size={16} aria-hidden="true" />
                 Compartilhar
               </Button>
             )}
           </div>
         </div>
-        <div className="pass-body">
-          <span className="pass-label">Seu ID de amizade</span>
-          <bdi>{user}</bdi>
-          <p role="status">{copyNotice}</p>
+        <div className="pass-body grid gap-1.5 border-t border-line/70 bg-rail/50 px-4 py-3">
+          <span className="pass-label text-[11px] font-bold uppercase tracking-[0.08em] text-accent-soft">
+            Seu ID de amizade
+          </span>
+          <bdi className="break-all font-mono text-sm text-ink">{user}</bdi>
+          {copyNotice && (
+            <Notice tone={copyNotice === "ID copiado." ? "success" : "warning"}>
+              {copyNotice}
+            </Notice>
+          )}
         </div>
       </section>
 
@@ -109,165 +135,198 @@ export function FriendsPanel({
         role="group"
         aria-label="Adicionar amigos"
       >
-        <section className="server-action min-w-0">
-          <h3>
-            <UserPlus className="text-[#b8beff]" size={19} />
-            Adicionar pelo ID
-          </h3>
-          <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-            Cole o ID que a pessoa compartilhou com você. Ela poderá aceitar ou
-            recusar o pedido.
-          </p>
+        <Card className="server-action grid content-start gap-3">
+          <SectionHeader
+            icon={UserPlus}
+            title="Adicionar pelo ID"
+            description="Cole o ID que a pessoa compartilhou com você. Ela poderá aceitar ou recusar o pedido."
+          />
           <form
-            className="community-form friend-form my-0 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[520px]:grid-cols-1"
+            className="community-form friend-form grid gap-2.5"
             onSubmit={(event) => {
               event.preventDefault();
               vm.requestFriend(friendId, () => setFriendId(""));
             }}
           >
-            <label className="col-span-full" htmlFor="friend-id">
-              ID de amizade
-            </label>
-            <input
-              id="friend-id"
-              type="text"
-              value={friendId}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              maxLength={36}
-              placeholder="Cole o ID aqui"
-              required
-              onChange={(event) => {
-                setFriendId(event.target.value);
-                vm.clearNotice();
-              }}
-            />
-            <Button disabled={vm.busy}>Enviar pedido</Button>
+            <Field label="ID de amizade">
+              <Input
+                id="friend-id"
+                type="text"
+                value={friendId}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={36}
+                placeholder="Cole o ID aqui"
+                required
+                onChange={(event) => {
+                  setFriendId(event.target.value);
+                  vm.clearNotice();
+                }}
+              />
+            </Field>
+            <Button
+              disabled={vm.busy}
+              className="w-full sm:w-auto sm:justify-self-start"
+            >
+              Enviar pedido
+            </Button>
           </form>
-        </section>
+        </Card>
 
         {people.length > 0 && (
-          <section className="server-action min-w-0">
-            <h3>
-              <Users className="text-[#b8beff]" size={19} />
-              Encontrar alguém
-            </h3>
-            <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-              Escolha uma pessoa que já usa o aura67 para enviar um pedido.
-            </p>
+          <Card className="server-action grid content-start gap-3">
+            <SectionHeader
+              icon={Users}
+              title="Encontrar alguém"
+              description="Escolha uma pessoa que já usa o aura67 para enviar um pedido."
+            />
             <form
-              className="community-form friend-form my-0 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[520px]:grid-cols-1"
+              className="community-form friend-form grid gap-2.5"
               onSubmit={(event) => {
                 event.preventDefault();
                 vm.requestFriend(selectedPerson, () => setSelectedPerson(""));
               }}
             >
-              <label className="col-span-full" htmlFor="friend-search">
-                Buscar por nome
-              </label>
-              <input
-                id="friend-search"
-                type="search"
-                value={peopleSearch}
-                placeholder="Digite o nome da pessoa"
-                autoComplete="off"
-                onChange={(event) => setPeopleSearch(event.target.value)}
-              />
-              <label className="col-span-full" htmlFor="friend-name">
-                Pessoa{peopleSearch ? ` (${visiblePeople.length} encontrada${visiblePeople.length === 1 ? "" : "s"})` : ""}
-              </label>
-              <select
-                id="friend-name"
-                name="person"
-                value={selectedPerson}
-                required
-                onChange={(event) => {
-                  setSelectedPerson(event.target.value);
-                  vm.clearNotice();
-                }}
+              <Field label="Buscar por nome">
+                <Input
+                  id="friend-search"
+                  type="search"
+                  value={peopleSearch}
+                  placeholder="Digite o nome da pessoa"
+                  autoComplete="off"
+                  onChange={(event) => setPeopleSearch(event.target.value)}
+                />
+              </Field>
+              <Field
+                label={`Pessoa${peopleSearch ? ` (${visiblePeople.length} encontrada${visiblePeople.length === 1 ? "" : "s"})` : ""}`}
+                hint={
+                  peopleSearch && visiblePeople.length === 0
+                    ? "Ninguém encontrado com esse nome. Tente outro termo."
+                    : undefined
+                }
               >
-                <option value="">Escolha uma pessoa</option>
-                {visiblePeople.map((person) => (
-                  <option value={person.user_id} key={person.user_id}>
-                    {person.nickname} · {person.user_id.slice(0, 8)}
-                  </option>
-                ))}
-              </select>
-              <Button disabled={vm.busy}>Enviar pedido</Button>
+                <Select
+                  id="friend-name"
+                  name="person"
+                  value={selectedPerson}
+                  required
+                  onChange={(event) => {
+                    setSelectedPerson(event.target.value);
+                    vm.clearNotice();
+                  }}
+                >
+                  <option value="">Escolha uma pessoa</option>
+                  {visiblePeople.map((person) => (
+                    <option value={person.user_id} key={person.user_id}>
+                      {person.nickname} · {person.user_id.slice(0, 8)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button
+                disabled={vm.busy}
+                className="w-full sm:w-auto sm:justify-self-start"
+              >
+                Enviar pedido
+              </Button>
             </form>
-          </section>
+          </Card>
         )}
       </div>
 
       {!hasConnections && (
-        <section className="friend-empty rounded-2xl border border-dashed border-line bg-surface p-5 text-center">
-          <span className="friend-empty-icon" aria-hidden="true">
-            <Users size={22} />
-          </span>
-          <h3 className="m-0 mt-2 text-base font-semibold">
-            Sua lista de amigos começa aqui
-          </h3>
-          <p className="m-0 mt-1 text-sm leading-5 text-muted">
-            Adicione alguém pelo ID ou envie um pedido para uma pessoa do
-            aura67.
-          </p>
-        </section>
+        <EmptyState
+          icon={Users}
+          title="Sua lista de amigos começa aqui"
+          description="Adicione alguém pelo ID ou envie um pedido para uma pessoa do aura67."
+          className="friend-empty"
+        />
       )}
 
       {vm.incoming.length > 0 && (
-        <section className="friend-collection" aria-labelledby="incoming-title">
-          <header className="friend-collection-heading">
-            <h3 id="incoming-title">Pedidos recebidos</h3>
-            <span className="member-count">{vm.incoming.length}</span>
-          </header>
-          <div className="friend-rows">
-            {vm.incoming.map((contact) => (
-              <article className="friend-row" key={contact.sender}>
-                <div className="friend-row-person">
-                  <strong>{vm.name(contact.sender)}</strong>
-                  <small>ID · {contact.sender.slice(0, 8)}</small>
-                </div>
-                <div className="friend-row-actions">
-                  <Button
-                    disabled={vm.busy}
-                    onClick={() => vm.run("accept", "", contact.sender)}
-                  >
-                    Aceitar
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={vm.busy}
-                    onClick={() => vm.run("decline", "", contact.sender)}
-                  >
-                    Recusar
-                  </Button>
-                </div>
-              </article>
-            ))}
+        <section
+          className="friend-collection grid gap-2"
+          aria-labelledby="incoming-title"
+        >
+          <SectionHeader
+            as="h3"
+            id="incoming-title"
+            title="Pedidos recebidos"
+            count={vm.incoming.length}
+          />
+          <div className="friend-rows grid gap-1.5">
+            {vm.incoming.map((contact) => {
+              const name = vm.name(contact.sender);
+              return (
+                <article
+                  className="friend-row flex min-h-11 flex-wrap items-center gap-3 rounded-2xl border border-line bg-sidebar p-2.5 motion-safe:transition-colors hover:bg-hover"
+                  key={contact.sender}
+                >
+                  <Avatar name={name} size="md" decorative />
+                  <div className="friend-row-person min-w-0 flex-1">
+                    <strong className="block truncate" dir="auto">
+                      {name}
+                    </strong>
+                    <small className="text-quiet">
+                      ID · {contact.sender.slice(0, 8)}
+                    </small>
+                  </div>
+                  <div className="friend-row-actions flex flex-wrap gap-2">
+                    <Button
+                      disabled={vm.busy}
+                      aria-label={"Aceitar pedido de " + name}
+                      onClick={() => vm.run("accept", "", contact.sender)}
+                    >
+                      Aceitar
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="border border-line text-[#ffc2b8] hover:bg-[#3c2328]"
+                      aria-label={"Recusar pedido de " + name}
+                      disabled={vm.busy}
+                      onClick={() => setDeclining(contact.sender)}
+                    >
+                      Recusar
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
 
       {friends.length > 0 && (
-        <section className="friend-collection" aria-labelledby="friends-title">
-          <header className="friend-collection-heading">
-            <h3 id="friends-title">Seus amigos</h3>
-            <span className="member-count">{friends.length}</span>
-          </header>
-          <div className="friend-rows">
+        <section
+          className="friend-collection grid gap-2"
+          aria-labelledby="friends-title"
+        >
+          <SectionHeader
+            as="h3"
+            id="friends-title"
+            title="Seus amigos"
+            count={friends.length}
+          />
+          <div className="friend-rows grid gap-1.5">
             {friends.map((contact) => {
               const friendId =
                 contact.sender === user ? contact.recipient : contact.sender;
               const name = vm.name(friendId);
               return (
-                <article className="friend-row" key={contact.room}>
-                  <div className="friend-row-person">
-                    <strong>{name}</strong>
-                    <small>Amigo</small>
+                <article
+                  className="friend-row flex min-h-11 flex-wrap items-center gap-3 rounded-2xl border border-line bg-sidebar p-2.5 motion-safe:transition-colors hover:bg-hover"
+                  key={contact.room}
+                >
+                  <Avatar name={name} size="md" decorative />
+                  <div className="friend-row-person min-w-0 flex-1">
+                    <strong className="block truncate" dir="auto">
+                      {name}
+                    </strong>
+                    <small className="text-quiet">Amigo</small>
                   </div>
                   <Button
-                    variant="ghost"
+                    variant="subtle"
                     aria-label={"Conversar com " + name}
                     onClick={() => {
                       vm.pick("dm");
@@ -286,27 +345,60 @@ export function FriendsPanel({
       )}
 
       {sent.length > 0 && (
-        <section className="friend-collection" aria-labelledby="sent-title">
-          <header className="friend-collection-heading">
-            <h3 id="sent-title">Pedidos enviados</h3>
-            <span className="member-count">{sent.length}</span>
-          </header>
-          <div className="friend-rows">
-            {sent.map((contact) => (
-              <article className="friend-row" key={contact.recipient}>
-                <div className="friend-row-person">
-                  <strong>{vm.name(contact.recipient)}</strong>
-                  <small>ID · {contact.recipient.slice(0, 8)}</small>
-                </div>
-                <span className="friend-pending">
-                  <Clock3 size={15} aria-hidden="true" />
-                  Aguardando resposta
-                </span>
-              </article>
-            ))}
+        <section
+          className="friend-collection grid gap-2"
+          aria-labelledby="sent-title"
+        >
+          <SectionHeader
+            as="h3"
+            id="sent-title"
+            title="Pedidos enviados"
+            count={sent.length}
+          />
+          <div className="friend-rows grid gap-1.5">
+            {sent.map((contact) => {
+              const name = vm.name(contact.recipient);
+              return (
+                <article
+                  className="friend-row flex min-h-11 flex-wrap items-center gap-3 rounded-2xl border border-line bg-sidebar p-2.5"
+                  key={contact.recipient}
+                >
+                  <Avatar name={name} size="md" decorative />
+                  <div className="friend-row-person min-w-0 flex-1">
+                    <strong className="block truncate" dir="auto">
+                      {name}
+                    </strong>
+                    <small className="text-quiet">
+                      ID · {contact.recipient.slice(0, 8)}
+                    </small>
+                  </div>
+                  <Badge tone="warning" className="normal-case tracking-normal">
+                    <Clock3 size={14} aria-hidden="true" />
+                    Aguardando resposta
+                  </Badge>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={declining !== null}
+        title="Recusar este pedido?"
+        description={
+          declining
+            ? `O pedido de amizade de ${vm.name(declining)} será recusado. A pessoa poderá enviar um novo pedido depois.`
+            : ""
+        }
+        confirmLabel="Recusar"
+        busy={vm.busy}
+        onClose={() => setDeclining(null)}
+        onConfirm={() => {
+          if (declining) vm.run("decline", "", declining);
+          setDeclining(null);
+        }}
+      />
     </div>
   );
 }

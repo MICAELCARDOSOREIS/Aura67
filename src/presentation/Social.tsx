@@ -1,25 +1,60 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+import { Camera, Check } from "lucide-react";
 import { visiblePresence, type Directory } from "../domain/community";
 import { useProfile } from "./useProfile";
+import {
+  Avatar as UiAvatar,
+  Field,
+  Notice,
+  Select,
+  StatusDot,
+  cx,
+  focusRing,
+  type Presence,
+} from "./ui";
 type Profiles = Directory["profiles"];
 export const Social = createContext<{
   profiles: Profiles;
   calling: boolean;
   start: () => void;
 }>({ profiles: [], calling: false, start: () => {} });
-export function Avatar({ id, name }: { id: string; name: string }) {
+
+const PRESENCE_OPTIONS: Presence[] = [
+  "Online",
+  "Ausente",
+  "Ocupado",
+  "Invisível",
+];
+
+/** Avatar do usuário com foto (se houver) e ponto de presença. */
+export function Avatar({
+  id,
+  name,
+  size = "md",
+  speaking = false,
+}: {
+  id: string;
+  name: string;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  speaking?: boolean;
+}) {
   const profile = useContext(Social).profiles.find((x) => x.user_id === id);
   const status = visiblePresence(profile, id);
   return (
-    <span className="avatar" title={status} data-presence={status}>
-      {profile?.photo?.startsWith("data:image/jpeg;base64,") ? (
-        <img alt="" src={profile.photo} />
-      ) : (
-        name.slice(0, 1).toUpperCase()
-      )}
-    </span>
+    <UiAvatar
+      name={name}
+      size={size}
+      status={status}
+      speaking={speaking}
+      src={
+        profile?.photo?.startsWith("data:image/jpeg;base64,")
+          ? profile.photo
+          : undefined
+      }
+    />
   );
 }
+
 export function Profile({
   user,
   name,
@@ -37,19 +72,56 @@ export function Profile({
   const vm = useProfile(user, name, profile, refresh, settings);
   const statusId = `profile-status-${settings ? "settings" : "sidebar"}-${user}`;
   const photoStatusId = `profile-photo-status-${settings ? "settings" : "sidebar"}-${user}`;
+  const presence = vm.presence as Presence;
+  const presenceMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const menu = presenceMenu.current;
+    if (!menu) return;
+    function onToggle(event: Event) {
+      if ((event as ToggleEvent).newState !== "open") return;
+      menu
+        ?.querySelector<HTMLButtonElement>(
+          '[role="menuitemradio"][aria-checked="true"], [role="menuitemradio"]',
+        )
+        ?.focus();
+    }
+    menu.addEventListener("toggle", onToggle);
+    return () => menu.removeEventListener("toggle", onToggle);
+  }, [settings]);
   return (
     <div
-      className={`min-w-0 gap-3 ${settings ? "grid w-full grid-cols-1 sm:grid-cols-[minmax(0,1fr)_190px]" : "flex flex-wrap items-center max-[800px]:hidden"}`}
+      className={cx(
+        "min-w-0 gap-3",
+        settings
+          ? "grid w-full grid-cols-1 sm:grid-cols-[minmax(0,1fr)_190px]"
+          : "flex flex-1 flex-wrap items-center max-[800px]:hidden",
+      )}
     >
       <label
-        className={`relative flex cursor-pointer items-center gap-3 rounded-xl transition-colors motion-reduce:transition-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#c1c7ff] ${settings ? "min-h-12 border border-line bg-surface-raised px-3 py-2.5 text-sm font-semibold text-ink [@media(hover:hover)]:hover:bg-surface-hover" : ""}`}
+        className={cx(
+          "group relative flex min-h-11 min-w-11 cursor-pointer items-center gap-3 rounded-xl",
+          "motion-safe:transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cyan",
+          !settings && "justify-center",
+          settings &&
+            "border border-line bg-elevated px-3 py-2.5 text-sm font-semibold text-ink hover:bg-hover",
+        )}
         title="Alterar foto de perfil"
       >
-        <Avatar id={user} name={name} />
+        <span className="relative flex-none">
+          <Avatar id={user} name={name} size={settings ? "lg" : "md"} />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-accent text-white opacity-0 ring-2 ring-sidebar motion-safe:transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+          >
+            <Camera size={11} />
+          </span>
+        </span>
         {settings ? (
           <span className="min-w-0">
             <span className="block">Alterar foto</span>
-            <span className="block text-xs font-normal text-muted">Imagem ajustada ao avatar</span>
+            <span className="block text-xs font-normal text-quiet">
+              Imagem ajustada ao avatar
+            </span>
           </span>
         ) : null}
         <input
@@ -66,60 +138,92 @@ export function Profile({
           }}
         />
       </label>
-      <div className={`min-w-0 ${settings ? "grid gap-1.5" : "min-w-[90px]"}`}>
-        {settings ? (
-          <label className="text-sm font-semibold" htmlFor={`profile-presence-${user}`}>
-            Seu status
-          </label>
-        ) : (
-          <strong className="block truncate text-sm">{name}</strong>
+      <div
+        className={cx(
+          "min-w-0",
+          settings ? "grid gap-1.5" : "min-w-[90px] flex-1",
         )}
+      >
         {settings ? (
-          <select
-            className="min-h-10 w-full rounded-lg border border-line bg-input px-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent-soft/40"
-            aria-label="Status"
-            id={`profile-presence-${user}`}
-            value={vm.presence}
-            disabled={vm.saving}
-            aria-describedby={statusId}
-            onChange={(e) => void vm.save({ presence: e.target.value })}
-          >
-            {["Online", "Ausente", "Ocupado", "Invisível"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Field label="Seu status">
+            <Select
+              aria-label="Status"
+              id={`profile-presence-${user}`}
+              value={vm.presence}
+              disabled={vm.saving}
+              aria-describedby={statusId}
+              onChange={(e) => void vm.save({ presence: e.target.value })}
+            >
+              {PRESENCE_OPTIONS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
+          </Field>
         ) : (
           <>
+            <strong className="block truncate text-sm leading-5" dir="auto">
+              {name}
+            </strong>
             <button
               type="button"
-              className="flex min-h-6 items-center gap-1.5 rounded-md px-1 text-xs text-quiet transition-colors hover:bg-hover hover:text-white disabled:opacity-50"
+              className={cx(
+                "flex min-h-11 w-full items-center gap-1.5 rounded-lg px-1.5 text-left text-[13px] text-quiet",
+                "motion-safe:transition-colors hover:bg-hover hover:text-white disabled:opacity-50",
+                focusRing,
+              )}
               aria-label={"Status: " + vm.presence + ". Alterar status"}
               aria-haspopup="menu"
               title="Alterar status"
               disabled={vm.saving}
               popoverTarget={`presence-menu-${user}`}
             >
-              <span
-                aria-hidden="true"
-                className={`size-2.5 rounded-full ${vm.presence === "Online" ? "bg-green" : vm.presence === "Ausente" ? "bg-[#faa81a]" : vm.presence === "Ocupado" ? "bg-red" : "bg-faint"}`}
-              />
-              {vm.presence}
+              <StatusDot status={presence} className="ring-0" />
+              <span className="truncate">{vm.presence}</span>
             </button>
             <div
+              ref={presenceMenu}
               id={`presence-menu-${user}`}
               popover="auto"
               role="menu"
               aria-label="Alterar status"
-              className="w-52 rounded-xl border border-line bg-sidebar p-1.5 shadow-[var(--shadow-pop)]"
+              className="w-56 rounded-2xl border border-line bg-sidebar p-1.5 shadow-[var(--shadow-pop)]"
+              onKeyDown={(event) => {
+                const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+                if (!keys.includes(event.key)) return;
+                const items = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    '[role="menuitemradio"]:not(:disabled)',
+                  ),
+                );
+                if (!items.length) return;
+                event.preventDefault();
+                const current = items.indexOf(
+                  document.activeElement as HTMLButtonElement,
+                );
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? items.length - 1
+                      : event.key === "ArrowDown"
+                        ? (current + 1) % items.length
+                        : (current - 1 + items.length) % items.length;
+                items[next]?.focus();
+              }}
             >
-              {["Online", "Ausente", "Ocupado", "Invisível"].map((option) => (
+              {PRESENCE_OPTIONS.map((option) => (
                 <button
                   key={option}
                   type="button"
                   role="menuitemradio"
                   aria-checked={vm.presence === option}
                   disabled={vm.saving}
-                  className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-muted transition-colors hover:bg-accent-strong hover:text-white aria-checked:text-white"
+                  className={cx(
+                    "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm text-muted",
+                    "motion-safe:transition-colors hover:bg-accent hover:text-white",
+                    "aria-checked:bg-hover aria-checked:font-semibold aria-checked:text-white disabled:opacity-50",
+                    focusRing,
+                  )}
                   onClick={(e) => {
                     void vm.save({ presence: option });
                     e.currentTarget
@@ -127,13 +231,10 @@ export function Profile({
                       ?.hidePopover();
                   }}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`size-2.5 flex-none rounded-full ${option === "Online" ? "bg-green" : option === "Ausente" ? "bg-[#faa81a]" : option === "Ocupado" ? "bg-red" : "bg-faint"}`}
-                  />
+                  <StatusDot status={option} className="ring-0" />
                   {option}
                   {vm.presence === option && (
-                    <span className="ml-auto" aria-hidden="true">✓</span>
+                    <Check className="ml-auto" size={16} aria-hidden="true" />
                   )}
                 </button>
               ))}
@@ -141,31 +242,36 @@ export function Profile({
           </>
         )}
       </div>
-      <div className={`flex min-w-0 flex-wrap items-center gap-2 text-xs ${settings ? "col-span-full" : "basis-full pl-12"}`} hidden={!vm.saving && !vm.error && !vm.saved}>
-        <small
-          className={vm.error ? "text-danger" : vm.saved ? "text-[#a4e5cd]" : "text-muted"}
-          id={statusId}
-          role={vm.error ? "alert" : "status"}
-          aria-live={vm.error ? "assertive" : "polite"}
+      <div
+        hidden={!vm.saving && !vm.error && !vm.saved}
+        className={cx("min-w-0", settings ? "col-span-full" : "basis-full")}
+      >
+        <Notice
+          tone={vm.error ? "error" : vm.saved ? "success" : "info"}
+          action={
+            vm.error ? (
+              <button
+                className={cx(
+                  "min-h-11 rounded-lg px-2 font-semibold underline underline-offset-2 disabled:opacity-50",
+                  focusRing,
+                )}
+                type="button"
+                disabled={vm.saving}
+                onClick={() => void vm.retry()}
+              >
+                Tentar novamente
+              </button>
+            ) : undefined
+          }
         >
-          {vm.saving
-            ? "Salvando alterações…"
-            : vm.error
-              ? vm.error
-              : vm.saved
-                ? vm.savedMessage
-                : ""}
-        </small>
-        {vm.error && (
-          <button
-            className="min-h-8 rounded-md px-2 font-semibold text-ink underline underline-offset-2 disabled:opacity-50"
-            type="button"
-            disabled={vm.saving}
-            onClick={() => void vm.retry()}
-          >
-            Tentar novamente
-          </button>
-        )}
+          <span id={statusId}>
+            {vm.saving
+              ? "Salvando alterações…"
+              : vm.error
+                ? vm.error
+                : vm.savedMessage}
+          </span>
+        </Notice>
       </div>
       <span id={photoStatusId} className="sr-only">
         A imagem será ajustada para caber no avatar.

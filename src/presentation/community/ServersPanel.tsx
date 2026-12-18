@@ -15,6 +15,17 @@ import {
   type AssignableRole,
 } from "../../domain/roles";
 import { Invite } from "./Invite";
+import {
+  Avatar,
+  Badge,
+  Card,
+  Field,
+  Input,
+  SectionHeader,
+  Select,
+  cx,
+  focusRing,
+} from "../ui";
 
 export function ServersPanel({
   intent = "manage",
@@ -35,9 +46,17 @@ export function ServersPanel({
 }) {
   function field(op: Action, label: string, target?: string) {
     const id = "community-" + op;
+    const hint =
+      op === "join"
+        ? "O convite vale por 24 horas e só pode ser usado uma vez."
+        : op === "create"
+          ? "Você poderá convidar pessoas e criar canais depois."
+          : op === "channel"
+            ? "Use um nome curto, como “geral” ou “projetos”."
+            : undefined;
     return (
       <form
-        className="my-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[520px]:grid-cols-1"
+        className="grid min-w-0 gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           const value = String(
@@ -51,43 +70,44 @@ export function ServersPanel({
           } else vm.run(op, value, target);
         }}
       >
-        <label className="col-span-full text-sm text-muted" htmlFor={id}>
-          {label}
-        </label>
-        <input
-          className="min-h-11 min-w-0 max-w-full rounded-[10px] border border-[#828592] bg-canvas px-2.5 text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c1c7ff]"
-          id={id}
-          name="value"
-          type="text"
-          {...(op === "join"
-            ? {
-                value: joinValue,
-                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                  setJoinValue(e.target.value),
-              }
-            : {})}
-          required
-          placeholder={
-            op === "join"
-              ? "Cole o link ou código"
-              : op === "request"
-                ? "Cole o ID do seu amigo"
-                : label
-          }
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          maxLength={
-            op === "create"
-              ? 48
-              : op === "join"
-                ? 512
+        <Field label={label} hint={hint}>
+          <Input
+            id={id}
+            name="value"
+            type="text"
+            {...(op === "join"
+              ? {
+                  value: joinValue,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                    setJoinValue(e.target.value),
+                }
+              : {})}
+            required
+            placeholder={
+              op === "join"
+                ? "Cole o link ou código"
                 : op === "request"
-                  ? 36
-                  : 32
-          }
-        />
-        <Button disabled={vm.busy}>
+                  ? "Cole o ID do seu amigo"
+                  : label
+            }
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={
+              op === "create"
+                ? 48
+                : op === "join"
+                  ? 512
+                  : op === "request"
+                    ? 36
+                    : 32
+            }
+          />
+        </Field>
+        <Button
+          disabled={vm.busy}
+          className="w-full sm:w-auto sm:justify-self-start"
+        >
           {
             (
               {
@@ -109,148 +129,172 @@ export function ServersPanel({
   return (
     <div className="grid min-w-0 gap-5">
       {intent !== "channel" && (
-      <div
-        className="server-actions-grid grid min-w-0 gap-3 min-[820px]:grid-cols-2"
-        role="group"
-        aria-label="Entrar ou criar um servidor"
-      >
-        {online && (
-          <section className="server-action min-w-0 border-[#45485b] bg-[linear-gradient(145deg,#262832,var(--color-surface))]">
-            <h3>
-              <Link2 className="text-[#b8beff]" size={19} />
-              Entrar em um servidor
-            </h3>
-            <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-              Use o link ou código de convite que alguém compartilhou com você.
-            </p>
-            {field("join", "Link ou código de convite")}
+        <div
+          className="server-actions-grid grid min-w-0 gap-3 min-[820px]:grid-cols-2"
+          role="group"
+          aria-label="Entrar ou criar um servidor"
+        >
+          {online && (
+            <Card className="server-action grid content-start gap-3 bg-[linear-gradient(150deg,rgb(80_91_213/18%),transparent_55%)]">
+              <SectionHeader
+                icon={Link2}
+                title="Entrar em um servidor"
+                description="Use o link ou código de convite que alguém compartilhou com você."
+              />
+              {field("join", "Link ou código de convite")}
+            </Card>
+          )}
+          <Card className="server-action grid content-start gap-3 bg-[linear-gradient(150deg,rgb(87_200_232/14%),transparent_55%)]">
+            <SectionHeader
+              icon={CirclePlus}
+              title="Criar um servidor"
+              description="Crie um espaço para reunir pessoas e organizar conversas por canal."
+            />
+            {field("create", "Nome do servidor")}
+          </Card>
+        </div>
+      )}
+      {intent !== "server" &&
+        vm.space &&
+        vm.myRole &&
+        canManageCurrentServer && (
+          <section
+            className="active-server overflow-hidden rounded-3xl border border-line bg-sidebar"
+            key={vm.space.id}
+            aria-labelledby="active-server-title"
+          >
+            <header className="flex min-w-0 flex-wrap items-center gap-3 border-b border-line bg-[linear-gradient(105deg,rgb(80_91_213/28%),rgb(87_200_232/10%))] px-4 py-3.5">
+              <Avatar
+                name={vm.space.name}
+                size="lg"
+                decorative
+                className="rounded-2xl"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-accent-soft">
+                  Servidor atual
+                </p>
+                <h3
+                  id="active-server-title"
+                  className="m-0 mt-0.5 truncate text-lg font-extrabold leading-6"
+                >
+                  {vm.space.name}
+                </h3>
+              </div>
+              <Badge tone="accent">{roleLabel(vm.myRole)}</Badge>
+            </header>
+            <div className="server-settings-grid grid min-w-0 gap-3 p-3 sm:p-4 min-[820px]:grid-cols-2">
+              {vm.canCreateChannel && (
+                <Card
+                  className="server-action grid content-start gap-3"
+                  aria-label="Adicionar canal"
+                >
+                  <SectionHeader
+                    icon={Hash}
+                    title="Criar um canal"
+                    description="Canais separados ajudam a manter cada conversa no lugar certo."
+                  />
+                  {field("channel", "Nome do canal", vm.space.id)}
+                </Card>
+              )}
+              {intent === "manage" && online && vm.canCreateInvite && (
+                <Invite
+                  key={vm.invite ?? "new"}
+                  code={vm.invite}
+                  name={vm.space.name}
+                  busy={vm.busy}
+                  generate={() => vm.run("invite", "", vm.space!.id)}
+                />
+              )}
+            </div>
+            {intent === "manage" &&
+              online &&
+              vm.canManageRoles &&
+              vm.members.length > 0 && (
+                <details className="role-section group mx-3 mb-3 overflow-hidden rounded-2xl border border-line bg-chat sm:mx-4 sm:mb-4">
+                  <summary
+                    className={cx(
+                      "flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2 text-sm font-bold",
+                      "motion-safe:transition-colors hover:bg-hover [&::-webkit-details-marker]:hidden",
+                      focusRing,
+                    )}
+                  >
+                    <Users
+                      size={18}
+                      aria-hidden="true"
+                      className="text-accent-soft"
+                    />
+                    Cargos e permissões
+                    <Badge className="ml-auto normal-case tracking-normal">
+                      {vm.members.length}{" "}
+                      {vm.members.length === 1 ? "pessoa" : "pessoas"}
+                    </Badge>
+                    <ChevronDown
+                      size={17}
+                      aria-hidden="true"
+                      className="text-quiet motion-safe:transition-transform group-open:rotate-180"
+                    />
+                  </summary>
+                  <div className="grid gap-1.5 border-t border-line p-3">
+                    {vm.members.map((member) => {
+                      const options = assignableRolesFor(vm.myRole);
+                      const editable =
+                        member.user_id !== user &&
+                        member.role !== "owner" &&
+                        options.some((opt) => vm.canAssign(member.role, opt));
+                      const memberName = vm.name(member.user_id);
+                      return (
+                        <div
+                          className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-2xl border border-line bg-sidebar p-2.5 text-sm"
+                          key={member.user_id}
+                        >
+                          <Avatar name={memberName} size="sm" decorative />
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                            <strong className="block truncate text-ink">
+                              {memberName}
+                            </strong>
+                            <span className="text-quiet">
+                              {roleLabel(member.role)}
+                              {member.user_id === user ? " · você" : ""}
+                            </span>
+                          </span>
+                          {editable && (
+                            <Select
+                              className="w-auto max-w-full flex-none sm:max-w-44"
+                              aria-label={`Cargo de ${memberName}`}
+                              value={member.role}
+                              disabled={vm.busy}
+                              onChange={(e) =>
+                                vm.setRole(
+                                  vm.space!.id,
+                                  member.user_id,
+                                  e.target.value as AssignableRole,
+                                )
+                              }
+                            >
+                              {options.map((role) => (
+                                <option key={role} value={role}>
+                                  {roleLabel(role)}
+                                </option>
+                              ))}
+                            </Select>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
+            {!vm.canCreateChannel &&
+              !(online && vm.canCreateInvite) &&
+              !(online && vm.canManageRoles && vm.members.length > 0) && (
+                <p className="m-0 flex items-center gap-2 px-4 pb-4 text-sm text-quiet">
+                  <Server size={16} aria-hidden="true" />
+                  Você não tem permissões de gerenciamento neste servidor.
+                </p>
+              )}
           </section>
         )}
-        <section className="server-action min-w-0 border-[#45485b] bg-[linear-gradient(145deg,#262832,var(--color-surface))]">
-          <h3>
-            <CirclePlus className="text-[#77d8ba]" size={19} />
-            Criar um servidor
-          </h3>
-          <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-            Crie um espaço para reunir pessoas e organizar conversas por canal.
-          </p>
-          {field("create", "Nome do servidor")}
-        </section>
-      </div>
-      )}
-      {intent !== "server" && vm.space && vm.myRole && canManageCurrentServer && (
-        <section
-          className="active-server rounded-2xl border border-line bg-surface"
-          key={vm.space.id}
-          aria-labelledby="active-server-title"
-        >
-          <header className="flex min-w-0 items-center gap-3 border-b border-line bg-[linear-gradient(105deg,#292b3b,var(--color-surface))] px-4 py-3.5">
-            <span
-              className="grid size-10 flex-none place-items-center rounded-xl border border-[#555a86] bg-[#363955] text-[#c3c8ff]"
-              aria-hidden="true"
-            >
-              <Server size={19} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-[#c1c7ff]">
-                Servidor atual
-              </p>
-              <h3
-                id="active-server-title"
-                className="m-0 mt-0.5 truncate text-base font-bold"
-              >
-                {vm.space.name}
-              </h3>
-            </div>
-            <span className="flex-none rounded-full border border-line bg-surface-raised px-2.5 py-1 text-xs font-semibold text-muted">
-              {roleLabel(vm.myRole)}
-            </span>
-          </header>
-          <div className="server-settings-grid grid min-w-0 gap-3 p-3 sm:p-4 min-[820px]:grid-cols-2">
-            {vm.canCreateChannel && (
-              <section
-                className="server-action min-w-0 p-3.5"
-                aria-label="Adicionar canal"
-              >
-                <h3>
-                  <Hash className="text-[#b8beff]" size={17} />
-                  Criar um canal
-                </h3>
-                <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-                  Canais separados ajudam a manter cada conversa no lugar certo.
-                </p>
-                {field("channel", "Nome do canal", vm.space.id)}
-              </section>
-            )}
-            {intent === "manage" && online && vm.canCreateInvite && (
-              <Invite
-                key={vm.invite ?? "new"}
-                code={vm.invite}
-                name={vm.space.name}
-                busy={vm.busy}
-                generate={() => vm.run("invite", "", vm.space!.id)}
-              />
-            )}
-          </div>
-          {intent === "manage" && online && vm.canManageRoles && vm.members.length > 0 && (
-            <details className="role-section mx-3 mb-3 rounded-xl border border-line bg-surface-raised sm:mx-4 sm:mb-4">
-              <summary className="group flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-semibold">
-                <Users size={17} className="text-[#b8beff]" />
-                Cargos e permissões
-                <span className="ml-auto text-xs font-normal text-muted">
-                  {vm.members.length}{" "}
-                  {vm.members.length === 1 ? "pessoa" : "pessoas"}
-                </span>
-                <ChevronDown
-                  size={16}
-                  className="text-muted transition-transform group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div className="grid gap-1.5 border-t border-line p-3">
-                {vm.members.map((member) => {
-                  const options = assignableRolesFor(vm.myRole);
-                  const editable =
-                    member.user_id !== user &&
-                    member.role !== "owner" &&
-                    options.some((opt) => vm.canAssign(member.role, opt));
-                  return (
-                    <div
-                      className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-surface p-2.5 text-sm text-muted"
-                      key={member.user_id}
-                    >
-                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                        {vm.name(member.user_id)} · {roleLabel(member.role)}
-                      </span>
-                      {editable && (
-                        <select
-                          className="min-h-9 max-w-36 flex-none rounded-lg border border-line bg-canvas px-2 text-ink"
-                          aria-label={`Cargo de ${vm.name(member.user_id)}`}
-                          value={member.role}
-                          disabled={vm.busy}
-                          onChange={(e) =>
-                            vm.setRole(
-                              vm.space!.id,
-                              member.user_id,
-                              e.target.value as AssignableRole,
-                            )
-                          }
-                        >
-                          {options.map((role) => (
-                            <option key={role} value={role}>
-                              {roleLabel(role)}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-        </section>
-      )}
     </div>
   );
 }

@@ -1,22 +1,66 @@
-import { Music2, Search, X } from "lucide-react";
+import { ListMusic, Music2, Search, SkipForward, X } from "lucide-react";
 import { Button } from "./button";
 import { useCurrentMusic, useMusic } from "./useMusic";
 import { useTrackMeta, useTracksMeta } from "./YouTubeEmbed";
+import {
+  Badge,
+  EmptyState,
+  ErrorState,
+  Field,
+  IconButton,
+  Input,
+  Notice,
+  SectionHeader,
+  SkeletonRows,
+  cx,
+} from "./ui";
+
 function TrackTitles({ videos }: { videos: string[] }) {
   const metas = useTracksMeta(videos.slice(0, 10));
   const byId = new Map((metas.data ?? []).map((track) => [track.id, track]));
   return (
-    <ol>
+    <ol className="m-0 grid list-none gap-1 p-0" aria-label="Vídeos na fila">
       {videos.map((v, i) => (
-        <li key={v + i}>
-          <span>
-            {i === 0 ? "Agora" : i + 1} · {byId.get(v)?.title?.trim() || (metas.isPending ? "Carregando título…" : "Vídeo do YouTube")}
+        <li
+          key={v + i}
+          className={cx(
+            "flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-sm",
+            i === 0
+              ? "bg-accent/25 font-semibold text-white shadow-[inset_2px_0_0_var(--color-cyan)]"
+              : "text-muted hover:bg-hover",
+          )}
+          aria-current={i === 0 ? "true" : undefined}
+        >
+          {i === 0 ? (
+            <Badge tone="live" pulse>
+              Agora
+            </Badge>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="grid size-6 flex-none place-items-center rounded-full bg-elevated text-xs font-bold tabular-nums text-quiet"
+            >
+              {i + 1}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate">
+            {i === 0 ? "Agora" : i + 1} ·{" "}
+            {byId.get(v)?.title?.trim() ||
+              (metas.isPending ? "Carregando título…" : "Vídeo do YouTube")}
           </span>
+          {i === 0 && (
+            <Music2
+              size={16}
+              aria-hidden="true"
+              className="flex-none text-cyan"
+            />
+          )}
         </li>
       ))}
     </ol>
   );
 }
+
 function Queue({
   room,
   user,
@@ -34,47 +78,78 @@ function Queue({
     current.data?.[0]?.title?.trim() ||
     (current.isPending ? "Carregando título…" : "Vídeo do YouTube");
   return (
-    <>
-      <div
-        className="queue music-queue fixed inset-y-0 right-0 z-[30] flex max-h-dvh w-[min(360px,32vw)] flex-col overflow-y-auto overscroll-contain border-l border-line bg-surface-raised p-[18px] max-[1100px]:inset-x-0 max-[1100px]:top-auto max-[1100px]:bottom-0 max-[1100px]:w-full max-[1100px]:max-h-[min(54dvh,430px)] max-[1100px]:rounded-t-2xl max-[1100px]:rounded-b-none max-[1100px]:px-4 max-[1100px]:pt-3 max-[1100px]:pb-[max(16px,env(safe-area-inset-bottom))] max-[1100px]:shadow-[0_-12px_36px_rgb(0_0_0_/_34%)]"
-        id={`music-queue-${room}`}
-        data-open={open}
-        aria-hidden={!open}
-        inert={!open}
+    <div
+      className={cx(
+        "queue music-queue fixed inset-y-0 right-0 z-[30] flex max-h-dvh w-[min(380px,34vw)] flex-col gap-3",
+        "overflow-y-auto overscroll-contain border-l border-line bg-sidebar p-4 shadow-[var(--shadow-pop)]",
+        "motion-safe:transition-transform motion-safe:duration-200",
+        open
+          ? "translate-x-0 max-[1100px]:translate-y-0"
+          : "pointer-events-none translate-x-full max-[1100px]:translate-x-0 max-[1100px]:translate-y-full",
+        "max-[1100px]:inset-x-0 max-[1100px]:top-auto max-[1100px]:bottom-0 max-[1100px]:max-h-[min(62dvh,520px)] max-[1100px]:w-full",
+        "max-[1100px]:rounded-t-3xl max-[1100px]:border-l-0 max-[1100px]:border-t max-[1100px]:px-4 max-[1100px]:pt-3",
+        "max-[1100px]:pb-[max(16px,env(safe-area-inset-bottom))] max-[1100px]:shadow-[0_-12px_36px_rgb(0_0_0/40%)]",
+      )}
+      id={`music-queue-${room}`}
+      data-open={open}
+      aria-hidden={!open}
+      inert={!open}
+      role="complementary"
+      aria-label="Fila de música"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="mx-auto hidden h-1.5 w-12 flex-none rounded-full bg-active max-[1100px]:block"
+      />
+      <header className="music-queue-heading flex flex-none items-start justify-between gap-2">
+        <SectionHeader
+          as="h2"
+          icon={ListMusic}
+          title="Fila de música"
+          description={
+            m.videos.length
+              ? `${m.videos.length} ${m.videos.length === 1 ? "vídeo" : "vídeos"} para todos no canal`
+              : "Vídeos tocados para todos no canal"
+          }
+        />
+        <IconButton label="Fechar fila de música" onClick={onClose}>
+          <X size={19} aria-hidden="true" />
+        </IconButton>
+      </header>
+      <section
+        className="music-player flex-none overflow-hidden rounded-2xl border border-line bg-rail p-2.5"
+        aria-label="Música tocando"
+        hidden={!m.playing}
       >
-        <header className="music-queue-heading flex flex-none items-center justify-between gap-2 border-b border-line pb-2">
-          <h2>Fila de música</h2>
-          <Button
-            variant="ghost"
-            aria-label="Fechar fila de música"
-            title="Fechar fila de música"
-            onClick={onClose}
-          >
-            <X size={18} />
-          </Button>
-        </header>
-        <section
-          className="music-player mb-3.5 flex-none rounded-[10px] border border-line bg-surface-raised p-2.5"
-          aria-label="Música tocando"
-          hidden={!m.playing}
-        >
-          <span className="music-dock-title">
+        <span className="music-dock-title mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+          <Badge tone="live" pulse>
+            Ao vivo
+          </Badge>
+          <span className="min-w-0 truncate">
             Tocando para todos · {dockTitle}
           </span>
-          <div ref={m.ref} />
-        </section>
-        {user !== "local" && (
-          <form
-            className="queue-form mt-3 flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              m.search();
-            }}
-          >
-            <label htmlFor={`youtube-search-${room}`}>
-              Pesquisar no YouTube
-            </label>
-            <input
+        </span>
+        <div
+          ref={m.ref}
+          className="overflow-hidden rounded-xl [&_iframe]:aspect-video [&_iframe]:w-full"
+        />
+      </section>
+      {user !== "local" && (
+        <form
+          className="queue-form grid gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.search();
+          }}
+        >
+          <Field label="Pesquisar no YouTube">
+            <Input
               id={`youtube-search-${room}`}
               placeholder="Busque por música ou artista"
               maxLength={80}
@@ -83,57 +158,78 @@ function Queue({
               value={m.term}
               onChange={(e) => m.setTerm(e.target.value)}
             />
-            <Button disabled={m.searching}>
-              <Search size={15} />
-              Buscar
-            </Button>
-          </form>
-        )}
-        {m.searchError && (
-          <p role="alert">
-            Pesquisa indisponível. Verifique a configuração da YouTube Data API.
-          </p>
-        )}
-        {m.searching && (
-          <p className="music-search-status" role="status">
-            Buscando músicas…
-          </p>
-        )}
-        {m.searchSuccess && !m.searching && m.results.length === 0 && (
-          <p className="music-search-status" role="status">
-            Nenhum resultado para “{m.term.trim()}”. Tente outro artista ou título.
-          </p>
-        )}
-        {m.results.length > 0 && (
-          <ul className="search-results" aria-label="Resultados do YouTube">
-            {m.results.map((item) => (
-              <li key={item.id}>
-                <img src={item.thumbnail} alt="" loading="lazy" />
-                <div className="music-result-copy">
-                  <strong title={item.title}>{item.title}</strong>
-                  <span>{item.channel}</span>
-                </div>
-                <Button
-                  variant="ghost"
-                  disabled={m.isPending}
-                  onClick={() => m.addId(item.id)}
-                  aria-label={`Adicionar ${item.title} à fila`}
-                >
-                  Adicionar
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="queue-form mt-3 flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.add();
-          }}
+          </Field>
+          <Button disabled={m.searching} className="w-full">
+            <Search size={16} aria-hidden="true" />
+            Buscar
+          </Button>
+        </form>
+      )}
+      {m.searchError && (
+        <ErrorState
+          title="Pesquisa indisponível"
+          message="Pesquisa indisponível. Verifique a configuração da YouTube Data API."
+          onRetry={m.term.trim() ? () => m.search() : undefined}
+        />
+      )}
+      {m.searching && <SkeletonRows rows={3} label="Buscando músicas…" />}
+      {m.searchSuccess && !m.searching && m.results.length === 0 && (
+        <Notice>
+          Nenhum resultado para “{m.term.trim()}”. Tente outro artista ou
+          título.
+        </Notice>
+      )}
+      {m.results.length > 0 && (
+        <ul
+          className="search-results m-0 grid list-none gap-1 p-0"
+          aria-label="Resultados do YouTube"
         >
-          <label htmlFor={`youtube-link-${room}`}>Link do YouTube</label>
-          <input
+          {m.results.map((item) => (
+            <li
+              key={item.id}
+              className="flex min-h-11 items-center gap-2.5 rounded-2xl border border-transparent p-1.5 motion-safe:transition-colors hover:border-line hover:bg-hover"
+            >
+              <img
+                src={item.thumbnail}
+                alt=""
+                loading="lazy"
+                className="aspect-video w-[72px] flex-none rounded-lg bg-rail object-cover"
+              />
+              <div className="music-result-copy grid min-w-0 flex-1">
+                <strong
+                  className="truncate text-sm leading-5"
+                  title={item.title}
+                >
+                  {item.title}
+                </strong>
+                <span className="truncate text-[13px] text-quiet">
+                  {item.channel}
+                </span>
+              </div>
+              <Button
+                variant="subtle"
+                disabled={m.isPending}
+                onClick={() => m.addId(item.id)}
+                aria-label={`Adicionar ${item.title} à fila`}
+              >
+                Adicionar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="queue-form grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.add();
+        }}
+      >
+        <Field
+          label="Link do YouTube"
+          hint="Cole o link de um vídeo para entrar na fila de todos."
+        >
+          <Input
             id={`youtube-link-${room}`}
             placeholder="Cole um link de vídeo"
             type="url"
@@ -142,37 +238,50 @@ function Queue({
             value={m.link}
             onChange={(e) => m.setLink(e.target.value)}
           />
-          <Button variant="ghost" disabled={m.isPending}>Adicionar link</Button>
-        </form>
-        {m.isError && (
-          <p role="alert">Confira o link, a conexão e o limite de 50 vídeos.</p>
-        )}
-        {m.unavailable && <p role="alert">Fila indisponível.</p>}
-        {m.failed && (
-          <p role="alert">Vídeo indisponível. Avance para o próximo.</p>
-        )}
-        {m.videos.length > 0 && (
-          <>
-            <Button variant="ghost" disabled={m.isPending} onClick={m.skip}>
-              Avançar para todos
-            </Button>
-            <TrackTitles videos={m.videos} />
-          </>
-        )}
-        {m.loading && (
-          <p className="queue-empty" role="status">
-            Carregando fila…
-          </p>
-        )}
-        {m.videos.length === 0 && !m.unavailable && !m.loading && (
-          <p className="queue-empty">
-            A fila está vazia. Adicione um vídeo para começar.
-          </p>
-        )}
-      </div>
-    </>
+        </Field>
+        <Button variant="outline" disabled={m.isPending} className="w-full">
+          Adicionar link
+        </Button>
+      </form>
+      {m.isError && (
+        <Notice tone="error">
+          Confira o link, a conexão e o limite de 50 vídeos.
+        </Notice>
+      )}
+      {m.unavailable && (
+        <ErrorState title="Fila indisponível" message="Fila indisponível." />
+      )}
+      {m.failed && (
+        <Notice tone="warning">
+          Vídeo indisponível. Avance para o próximo.
+        </Notice>
+      )}
+      {m.videos.length > 0 && (
+        <div className="grid gap-2">
+          <Button
+            variant="ghost"
+            className="w-full border border-line"
+            disabled={m.isPending}
+            onClick={m.skip}
+          >
+            <SkipForward size={16} aria-hidden="true" />
+            Avançar para todos
+          </Button>
+          <TrackTitles videos={m.videos} />
+        </div>
+      )}
+      {m.loading && <SkeletonRows rows={3} label="Carregando fila…" />}
+      {m.videos.length === 0 && !m.unavailable && !m.loading && (
+        <EmptyState
+          icon={Music2}
+          title="A fila está vazia"
+          description="A fila está vazia. Adicione um vídeo para começar."
+        />
+      )}
+    </div>
   );
 }
+
 export function Music({
   room,
   user,
@@ -187,19 +296,29 @@ export function Music({
   const current = useCurrentMusic(room, user);
   const track = useTrackMeta(current.id ?? "");
   const title = track.data?.[0]?.title?.trim() || "";
-  const displayTitle = title || (track.isPending ? "Carregando faixa…" : "Música tocando");
+  const displayTitle =
+    title || (track.isPending ? "Carregando faixa…" : "Música tocando");
   return (
     <>
       {current.id && (
         <span
-          className="now-playing"
+          className="now-playing inline-flex min-h-11 min-w-0 max-w-[min(320px,60vw)] items-center gap-2 rounded-full border border-line bg-elevated py-1 pl-2 pr-3 text-sm text-muted"
           role="status"
           aria-label={title ? `Tocando agora: ${title}` : displayTitle}
           title={title ? `Tocando agora: ${title}` : displayTitle}
         >
-          <Music2 size={14} aria-hidden="true" />
-          <span className="now-playing-label">TOCANDO</span>
-          <span className="now-playing-title">{displayTitle}</span>
+          <Music2
+            size={15}
+            aria-hidden="true"
+            className="flex-none text-cyan"
+          />
+          <span className="now-playing-label sr-only">TOCANDO</span>
+          <Badge tone="cyan" pulse>
+            Tocando
+          </Badge>
+          <span className="now-playing-title min-w-0 truncate font-medium text-ink">
+            {displayTitle}
+          </span>
         </span>
       )}
       <Button
@@ -211,12 +330,13 @@ export function Music({
         title="Fila de música"
         onClick={toggle}
       >
-        <Music2 size={16} />
+        <Music2 size={17} aria-hidden="true" />
         {open ? "Fechar fila" : "Fila de música"}
       </Button>
     </>
   );
 }
+
 export function MusicQueue({
   room,
   user,

@@ -13,7 +13,6 @@ import {
   Server,
   Users,
   Hash,
-  AtSign,
   Plus,
   Settings,
   MessagesSquare,
@@ -29,6 +28,17 @@ import { useCommunity } from "./useCommunity";
 import { SkeletonChannel } from "./loading/SkeletonChannel";
 import { ServersPanel } from "./community/ServersPanel";
 import { FriendsPanel } from "./community/FriendsPanel";
+import {
+  Avatar,
+  Badge,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Skeleton,
+  SkeletonRows,
+  cx,
+  focusRing,
+} from "./ui";
 export type ActiveChannelView = {
   room: string;
   title: string;
@@ -62,15 +72,15 @@ export function Community({
   const [callActive, setCallActive] = useState(false);
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
-  const [intent, setIntent] = useState<"server" | "channel" | "manage" | "friends">("manage");
+  const [intent, setIntent] = useState<
+    "server" | "channel" | "manage" | "friends"
+  >("manage");
   function openDialog(next: typeof intent, focusId?: string) {
     setIntent(next);
     requestAnimationFrame(() => {
       if (!modal.current?.open) modal.current?.showModal();
       if (focusId)
-        modal.current
-          ?.querySelector<HTMLInputElement>(focusId)
-          ?.focus();
+        modal.current?.querySelector<HTMLInputElement>(focusId)?.focus();
     });
   }
   const [copyNotice, setCopyNotice] = useState("");
@@ -102,15 +112,44 @@ export function Community({
   }, [voice?.id, data?.channels]);
   if (!data)
     return vm.query.isError ? (
-      <Button onClick={() => vm.query.refetch()}>
-        Erro ao carregar. Tentar novamente
-      </Button>
+      <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-chat p-4">
+        <ErrorState
+          className="w-full max-w-md"
+          title="Erro ao carregar"
+          message="Não foi possível carregar seus servidores e canais. Confira a conexão e tente de novo."
+          onRetry={() => void vm.query.refetch()}
+        />
+      </div>
     ) : (
-      <div aria-busy="true">
+      <div
+        aria-busy="true"
+        className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-chat"
+      >
         <p className="sr-only" role="status">
           Carregando canais…
         </p>
-        <SkeletonChannel count={6} />
+        <div
+          aria-hidden="true"
+          className="flex w-[72px] flex-none flex-col items-center gap-2.5 bg-rail py-3 max-[800px]:hidden"
+        >
+          <Skeleton circle className="size-12" />
+          <Skeleton circle className="size-12" />
+          <span className="h-px w-8 bg-line" />
+          <Skeleton circle className="size-12" />
+          <Skeleton circle className="size-12" />
+          <Skeleton circle className="size-12" />
+        </div>
+        <div
+          aria-hidden="true"
+          className="flex w-[clamp(220px,19vw,264px)] flex-none flex-col gap-3 bg-sidebar p-3 max-[800px]:hidden"
+        >
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+          <SkeletonRows rows={6} label="" />
+        </div>
+        <div className="min-w-0 flex-1 p-4">
+          <SkeletonChannel count={6} />
+        </div>
       </div>
     );
   const nickname =
@@ -142,75 +181,136 @@ export function Community({
         },
       }}
     >
-      <div className="community-shell flex min-w-0 min-h-0 flex-1 overflow-hidden bg-surface-raised max-[800px]:grid">
-        <nav className="server-rail flex w-[72px] flex-none flex-col items-center gap-[9px] overflow-auto bg-canvas py-3 max-[800px]:w-auto max-[800px]:overflow-visible max-[800px]:bg-surface max-[800px]:py-[7px]" aria-label="Servidores">
-          <button
-            className="rail-home relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:h-[38px] max-[800px]:w-[38px]"
-            type="button"
+      <div className="community-shell flex min-w-0 min-h-0 flex-1 overflow-hidden bg-chat max-[800px]:grid">
+        <nav
+          className="server-rail flex w-[72px] flex-none flex-col items-center gap-2 overflow-y-auto overflow-x-hidden bg-rail py-3 [scrollbar-width:none] max-[800px]:w-auto max-[800px]:flex-row max-[800px]:overflow-visible max-[800px]:bg-sidebar max-[800px]:px-2 max-[800px]:py-1.5"
+          aria-label="Servidores"
+        >
+          <a
+            className={cx(
+              "rail-home relative inline-grid size-12 flex-none place-items-center overflow-hidden rounded-full bg-elevated p-0",
+              "motion-safe:transition-[background-color,border-radius] motion-safe:duration-150",
+              "hover:rounded-2xl hover:bg-accent max-[800px]:size-11",
+              vm.space?.id === "home" && "rounded-2xl bg-accent",
+              focusRing,
+            )}
+            href="/"
             aria-label="aura67 — início"
+            aria-current={vm.space?.id === "home" ? "page" : undefined}
             title="aura67"
-            onClick={() => {
+            onClick={(event) => {
+              if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey ||
+                event.button !== 0
+              )
+                return;
+              event.preventDefault();
               setCollapsed(false);
               vm.pick("home");
             }}
           >
-            <img className="rounded-[inherit]" src="/marca.svg" alt="" width="48" height="48" />
-          </button>
+            <img
+              className="size-full rounded-[inherit] object-cover"
+              src="/marca.svg"
+              alt=""
+              width="48"
+              height="48"
+            />
+          </a>
           {online && (
-            <button
-              type="button"
-              className="relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 aria-pressed:rounded-[15px] aria-pressed:bg-accent aria-pressed:text-white hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:hidden"
-              aria-label="Mensagens diretas"
-              title="Mensagens diretas"
+            <IconButton
+              variant="rail"
+              className="size-12 max-[800px]:hidden"
+              label={
+                vm.incoming.length
+                  ? `Mensagens diretas (${vm.incoming.length} ${vm.incoming.length === 1 ? "pedido" : "pedidos"} de amizade)`
+                  : "Mensagens diretas"
+              }
+              tooltip="Mensagens diretas"
+              badge={vm.incoming.length}
               aria-pressed={!vm.space}
               onClick={() => vm.pick("dm")}
             >
-              <MessagesSquare />
-            </button>
+              <MessagesSquare aria-hidden="true" />
+            </IconButton>
           )}
-          <hr className="w-8 border border-[#393a40]" />
+          <hr
+            aria-hidden="true"
+            className="w-8 border-line max-[800px]:hidden"
+          />
           {data.spaces.map((s) => (
-            <button
-              type="button"
-              className={`relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold transition-[background-color,border-radius] duration-150 aria-pressed:rounded-[15px] aria-pressed:bg-accent aria-pressed:text-white hover:rounded-[15px] hover:bg-accent hover:text-white max-[800px]:hidden ${s.id === "home" ? "home-space" : ""}`}
-              key={s.id}
-              aria-pressed={vm.space?.id === s.id}
-              aria-label={"Servidor " + s.name}
-              title={s.name}
-              onClick={() => {
-                setCollapsed(false);
-                vm.pick(s.id);
-              }}
-            >
-              {s.id !== "home" && s.name.slice(0, 2).toUpperCase()}
-            </button>
+            <span key={s.id} className="relative flex-none max-[800px]:hidden">
+              <span
+                aria-hidden="true"
+                className={cx(
+                  "absolute -left-[18px] top-1/2 w-1 -translate-y-1/2 rounded-full bg-white motion-safe:transition-all",
+                  vm.space?.id === s.id ? "h-9" : "h-2 opacity-0",
+                )}
+              />
+              <IconButton
+                variant="rail"
+                className={cx(
+                  "size-12 text-sm font-extrabold tracking-wide",
+                  s.id === "home" && "home-space",
+                )}
+                label={"Servidor " + s.name}
+                tooltip={s.name}
+                aria-pressed={vm.space?.id === s.id}
+                onClick={() => {
+                  setCollapsed(false);
+                  vm.pick(s.id);
+                }}
+              >
+                {s.id !== "home" && s.name.slice(0, 2).toUpperCase()}
+              </IconButton>
+            </span>
           ))}
-          <button
-            className="add-space relative grid h-12 w-12 flex-none place-items-center rounded-full bg-surface-raised font-semibold text-[#36d58d] transition-[background-color,border-radius] duration-150 hover:rounded-[15px] hover:bg-[#177b50] hover:text-white max-[800px]:hidden"
-            type="button"
-            title="Adicionar servidor"
-            aria-label="Adicionar servidor"
+          <IconButton
+            variant="rail"
+            className="add-space size-12 text-[#4ade80] hover:bg-[#177b50] hover:text-white max-[800px]:hidden"
+            label="Adicionar servidor"
             aria-haspopup="dialog"
-            onClick={() => openDialog("server")}
+            onClick={() =>
+              openDialog(
+                "server",
+                online ? "#community-join" : "#community-create",
+              )
+            }
           >
-            <Plus />
-          </button>
+            <Plus aria-hidden="true" />
+          </IconButton>
         </nav>
-        <aside className="toolbar flex w-[clamp(220px,19vw,264px)] flex-none flex-col bg-surface max-[800px]:contents" aria-label="Navegação da comunidade">
+        <aside
+          className="toolbar flex w-[clamp(228px,19vw,268px)] flex-none flex-col rounded-tl-2xl bg-sidebar max-[800px]:contents"
+          aria-label="Navegação da comunidade"
+        >
           <div className="server-picker aspect-video bg-cover bg-center max-[800px]:aspect-auto">
             <Button
               variant="ghost"
-              className="h-[50px] w-full justify-between text-base text-white [text-shadow:0_1px_3px_#111] hover:bg-[#11122455]"
+              className="min-h-[52px] w-full justify-between rounded-none px-3.5 text-base font-extrabold text-white [text-shadow:0_1px_3px_#111] hover:bg-black/25"
               title={vm.space ? "Gerenciar comunidade" : "Amigos e conversas"}
-              aria-label={vm.space ? "Gerenciar comunidade" : "Amigos e conversas"}
+              aria-label={
+                vm.space ? "Gerenciar comunidade" : "Amigos e conversas"
+              }
               aria-haspopup="dialog"
               onClick={() => openDialog(vm.space ? "manage" : "friends")}
             >
-              <span>{vm.space?.name ?? "Mensagens diretas"}</span>
-              {vm.incoming.length > 0 && <b>{vm.incoming.length}</b>}
-              <ChevronDown size={18} />
+              <span className="min-w-0 flex-1 truncate text-left">
+                {vm.space?.name ?? "Mensagens diretas"}
+              </span>
+              {vm.incoming.length > 0 && (
+                <Badge tone="live">{vm.incoming.length}</Badge>
+              )}
+              <ChevronDown size={18} aria-hidden="true" className="flex-none" />
             </Button>
             <select
+              className={cx(
+                "min-h-11 w-full border-t border-line bg-sidebar px-3 text-sm font-semibold text-ink min-[801px]:hidden",
+                focusRing,
+              )}
               aria-label="Servidor"
               value={vm.space?.id ?? "dm"}
               onChange={(e) => vm.pick(e.target.value)}
@@ -237,7 +337,7 @@ export function Community({
                 className="w-full"
                 title="Convidar pessoas para esta comunidade"
                 aria-haspopup="dialog"
-                onClick={() => openDialog("manage")}
+                onClick={() => openDialog("manage", "[data-invite-action]")}
               >
                 Convidar pessoas
               </Button>
@@ -248,31 +348,43 @@ export function Community({
                 className="w-full"
                 title="Nova conversa"
                 aria-haspopup="dialog"
-                onClick={() => openDialog("friends")}
+                onClick={() => openDialog("friends", "#friend-id")}
               >
                 Nova conversa
               </Button>
             </div>
           ) : null}
           <div className="community-heading flex items-center justify-between px-1.5 pb-0 pt-3 max-[800px]:hidden">
-              <button
-                className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
+            <button
+              type="button"
+              className={cx(
+                "flex min-h-11 flex-1 items-center gap-1 rounded-lg px-1 text-xs font-extrabold uppercase tracking-[0.05em] text-faint hover:text-white",
+                focusRing,
+              )}
               aria-expanded={!collapsed}
               aria-controls="channels"
               onClick={() => setCollapsed(!collapsed)}
             >
-              <ChevronDown size={15} />
+              <ChevronDown
+                size={15}
+                aria-hidden="true"
+                className={cx(
+                  "motion-safe:transition-transform",
+                  collapsed && "-rotate-90",
+                )}
+              />
               {vm.space ? "Canais de texto" : "Conversas"}
             </button>
             {vm.canCreateChannel && (
-              <button
-                className="flex min-h-[34px] min-w-[30px] items-center gap-1 text-xs font-bold uppercase tracking-[0.035em] text-quiet hover:text-white"
-                title="Adicionar canal"
+              <IconButton
+                className="size-11"
+                label="Adicionar canal"
                 aria-label="Adicionar canal"
+                aria-haspopup="dialog"
                 onClick={() => openDialog("channel", "#community-channel")}
               >
-                <Plus size={18} />
-              </button>
+                <Plus size={19} aria-hidden="true" />
+              </IconButton>
             )}
           </div>
           <nav
@@ -285,60 +397,82 @@ export function Community({
             {vm.channels.map((c) => (
               <Button
                 variant="ghost"
-                className="min-h-9 justify-start border-0 px-[9px] py-1 text-base font-medium text-quiet aria-pressed:bg-surface-hover aria-pressed:text-white"
+                className={cx(
+                  "group relative min-h-11 justify-start gap-2 border-0 px-2.5 py-1.5 text-[15px] font-medium text-quiet",
+                  "aria-pressed:bg-active aria-pressed:font-semibold aria-pressed:text-white",
+                  "aria-pressed:shadow-[inset_2px_0_0_var(--color-cyan)]",
+                )}
                 key={c.id}
                 aria-pressed={vm.active?.id === c.id}
+                aria-current={vm.active?.id === c.id ? "page" : undefined}
                 title={vm.title(c.id)}
                 onClick={() => vm.select(c.id)}
               >
-                {vm.space ? <Hash size={21} /> : <AtSign size={20} />}
-                <span>{vm.title(c.id)}</span>
+                {vm.space ? (
+                  <Hash
+                    size={20}
+                    aria-hidden="true"
+                    className="flex-none text-faint group-aria-pressed:text-cyan"
+                  />
+                ) : (
+                  <Avatar name={vm.title(c.id)} size="xs" decorative />
+                )}
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {vm.title(c.id)}
+                </span>
               </Button>
             ))}
             {online && callsEnabled && vm.space && (
               <>
-                <span className="voice-heading mt-3 flex items-center gap-1 px-1.5 text-xs font-bold uppercase tracking-[0.035em] text-faint">
-                    <ChevronDown size={15} aria-hidden="true" />
-                    Canais de voz
-                  </span>
+                <span className="voice-heading mt-4 flex min-h-8 items-center px-2.5 text-xs font-extrabold uppercase tracking-[0.05em] text-faint">
+                  Canais de voz
+                </span>
                 {vm.channels.map((c) => (
                   <Button
                     variant="ghost"
-                    className="min-h-9 justify-start border-0 px-[9px] py-1 text-base font-medium text-quiet aria-pressed:bg-surface-hover aria-pressed:text-white"
+                    className="group min-h-11 justify-start gap-2 border-0 px-2.5 py-1.5 text-[15px] font-medium text-quiet aria-pressed:bg-active aria-pressed:font-semibold aria-pressed:text-white aria-pressed:shadow-[inset_2px_0_0_var(--color-green)]"
                     key={"voice" + c.id}
                     aria-label={"Voz · " + vm.title(c.id)}
                     disabled={!!voice}
                     aria-pressed={voice?.id === c.id}
-                    onClick={() =>
-                      {
-                        vm.select(c.id);
-                        setVoice({ id: c.id, title: vm.title(c.id) });
-                      }
-                    }
+                    onClick={() => {
+                      vm.select(c.id);
+                      setVoice({ id: c.id, title: vm.title(c.id) });
+                    }}
                   >
-                    <Volume2 size={19} /> {vm.title(c.id)}
+                    <Volume2
+                      size={19}
+                      aria-hidden="true"
+                      className="flex-none text-faint group-aria-pressed:text-[#4ade80]"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {vm.title(c.id)}
+                    </span>
+                    {voice?.id === c.id && (
+                      <Badge tone="success" pulse>
+                        Na chamada
+                      </Badge>
+                    )}
                   </Button>
                 ))}
               </>
             )}
           </nav>
           <div className="voice-list" ref={setSidebar} />
-          <div className="user-dock m-2 flex items-center gap-[9px] rounded-xl border border-line bg-[#24252c] p-[7px_8px]">
+          <div className="user-dock m-2 flex items-center gap-2 rounded-2xl border border-line bg-elevated p-2 shadow-[0_4px_16px_rgb(0_0_0/25%)]">
             <Profile
               user={user}
               name={nickname}
               profiles={data.profiles}
               refresh={() => void vm.query.refetch()}
             />
-            <Button
-              variant="ghost"
+            <IconButton
+              label="Minha conta"
               aria-haspopup="dialog"
-              aria-label="Minha conta"
-              title="Minha conta"
               onClick={() => account.current?.showModal()}
             >
-              <Settings size={20} />
-            </Button>
+              <Settings size={20} aria-hidden="true" />
+            </IconButton>
           </div>
         </aside>
         <SettingsDialog
@@ -379,17 +513,17 @@ export function Community({
                         : intent === "channel"
                           ? "Novo canal"
                           : "Comunidade",
-              icon: Server,
-              content: (
-                <ServersPanel
-                  intent={intent as "server" | "channel" | "manage"}
-                  vm={vm}
-                  user={user}
-                  online={online}
-                  joinValue={joinValue}
-                  setJoinValue={setJoinValue}
-                  closeDialog={() => modal.current?.close()}
-                />
+                    icon: Server,
+                    content: (
+                      <ServersPanel
+                        intent={intent as "server" | "channel" | "manage"}
+                        vm={vm}
+                        user={user}
+                        online={online}
+                        joinValue={joinValue}
+                        setJoinValue={setJoinValue}
+                        closeDialog={() => modal.current?.close()}
+                      />
                     ),
                   },
                 ]
@@ -478,7 +612,7 @@ export function Community({
                 toggleMusic: () => setMusicOpen((open) => !open),
                 onInvite:
                   vm.space && online && vm.canCreateInvite
-                    ? () => openDialog("manage")
+                    ? () => openDialog("manage", "[data-invite-action]")
                     : undefined,
                 onCreateChannel: vm.canCreateChannel
                   ? () => openDialog("channel", "#community-channel")
@@ -487,21 +621,42 @@ export function Community({
               })}
             </div>
           ) : (
-            <div className="welcome mx-auto my-auto max-w-2xl p-6 text-center">
-              <Landscape />
-              <h1>{vm.space ? "Seu espaço começa aqui" : "Suas conversas"}</h1>
-              <p>
-                {vm.space
-                  ? "Crie um canal ou convide pessoas para começar."
-                  : "Escolha uma conversa ao lado ou comece uma nova com um amigo."}
-              </p>
-              <Button
-                onClick={() =>
-                  openDialog(vm.space ? "manage" : "friends")
+            <div className="welcome mx-auto my-auto w-full max-w-2xl overflow-y-auto p-4 sm:p-6">
+              <EmptyState
+                illustration={<Landscape />}
+                title={vm.space ? "Seu espaço começa aqui" : "Suas conversas"}
+                description={
+                  vm.space
+                    ? "Crie um canal ou convide pessoas para começar."
+                    : "Escolha uma conversa ao lado ou comece uma nova com um amigo."
                 }
-              >
-                {vm.space ? "Abrir comunidade" : "Nova conversa"}
-              </Button>
+                action={
+                  <>
+                    <Button
+                      size="lg"
+                      onClick={() =>
+                        vm.space
+                          ? openDialog("manage")
+                          : openDialog("friends", "#friend-id")
+                      }
+                    >
+                      {vm.space ? "Abrir comunidade" : "Nova conversa"}
+                    </Button>
+                    {vm.space && vm.canCreateChannel && (
+                      <Button
+                        size="lg"
+                        variant="outline"
+                        onClick={() =>
+                          openDialog("channel", "#community-channel")
+                        }
+                      >
+                        <Plus size={18} aria-hidden="true" />
+                        Criar canal
+                      </Button>
+                    )}
+                  </>
+                }
+              />
             </div>
           )}
         </div>
@@ -510,7 +665,14 @@ export function Community({
             room={vm.active.id}
             user={user}
             open={musicOpen}
-            onClose={() => setMusicOpen(false)}
+            onClose={() => {
+              setMusicOpen(false);
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLButtonElement>(".music-toggle")
+                  ?.focus(),
+              );
+            }}
           />
         )}
       </div>

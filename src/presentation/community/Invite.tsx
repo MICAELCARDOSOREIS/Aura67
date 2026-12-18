@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Copy, Share2, Users } from "lucide-react";
+import { Copy, Link2, Share2, Users } from "lucide-react";
 import { Button } from "../button";
+import { Card, Field, Input, Notice, SectionHeader } from "../ui";
 
 export function Invite({
   code,
@@ -43,49 +44,60 @@ export function Invite({
     }
   }
   return (
-    <section className="server-action min-w-0 p-3.5">
-      <h3 className="mb-2 mt-0 flex items-center gap-2.5 text-base font-semibold">
-        <Users className="text-[#b8beff]" size={19} />
-        Convidar pessoas
-      </h3>
-      <p className="m-0 text-sm leading-5 text-muted">
-        Cada convite vale por 24 horas e só pode ser usado uma vez.
-      </p>
-      {code && (
-        <input
-          className="mt-3 min-h-11 w-full rounded-[9px] border border-[#828592] bg-canvas px-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c1c7ff]"
-          readOnly
-          aria-label="Convite gerado"
-          value={value}
-          onFocus={(e) => e.currentTarget.select()}
-        />
+    <Card className="server-action grid content-start gap-3">
+      <SectionHeader
+        icon={Users}
+        title="Convidar pessoas"
+        description="Cada convite vale por 24 horas e só pode ser usado uma vez."
+      />
+      {code ? (
+        <Field label={web ? "Link do convite" : "Código do convite"} hideLabel>
+          <Input
+            className="font-mono text-[13px]"
+            readOnly
+            aria-label="Convite gerado"
+            value={value}
+            onFocus={(e) => e.currentTarget.select()}
+          />
+        </Field>
+      ) : (
+        <p className="m-0 flex items-center gap-2 rounded-xl border border-dashed border-line bg-input px-3 py-2.5 text-sm text-quiet">
+          <Link2
+            size={16}
+            aria-hidden="true"
+            className="flex-none text-accent-soft"
+          />
+          Nenhum convite ativo. Gere um para compartilhar.
+        </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2">
         {code && (
-          <Button onClick={copy}>
-            <Copy size={16} />
+          <Button data-invite-action onClick={copy}>
+            <Copy size={16} aria-hidden="true" />
             {web ? "Copiar link" : "Copiar código"}
           </Button>
         )}
         {code && typeof navigator.share === "function" && (
-          <Button variant="ghost" onClick={share}>
-            <Share2 size={16} />
+          <Button variant="outline" onClick={share}>
+            <Share2 size={16} aria-hidden="true" />
             Compartilhar
           </Button>
         )}
         <Button
+          data-invite-action
           disabled={busy}
           variant={code ? "ghost" : "default"}
+          className={code ? "border border-line" : undefined}
           onClick={generate}
         >
           {code ? "Novo convite" : "Gerar convite"}
         </Button>
       </div>
       {status && (
-        <p className="mb-0 mt-2 text-sm text-[#a4e5cd]" role="status">
+        <Notice tone={status.includes("manualmente") ? "warning" : "success"}>
           {status}
-        </p>
+        </Notice>
       )}
-    </section>
+    </Card>
   );
 }
