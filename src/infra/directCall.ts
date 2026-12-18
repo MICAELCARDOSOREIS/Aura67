@@ -17,6 +17,7 @@ export type MediaState = {
   video: boolean;
   screen: boolean;
   peers: number;
+  videoPeers?: number;
   gameAudio?: boolean;
   speaking?: boolean;
   participants?: {
@@ -48,6 +49,7 @@ export const idleMedia: MediaState = {
   video: false,
   screen: false,
   peers: 0,
+  videoPeers: 0,
   connection: "waiting",
   quality: "720p",
   fps: 30,
@@ -129,8 +131,8 @@ export async function directCall(
     {
       data: RTCDataChannel;
       name: string;
-    live: boolean;
-    cameraOn: boolean;
+      live: boolean;
+      videoOn: boolean;
       speaking: boolean;
       pc: RTCPeerConnection;
       view: HTMLVideoElement;
@@ -149,12 +151,14 @@ export async function directCall(
   function broadcast() {
     for (const { data } of peers.values())
       if (data.readyState === "open")
-        data.send(JSON.stringify({
-          name: nickname,
-          live: !!tracks.screen,
-          video: !!tracks.video,
-          speaking,
-        }));
+        data.send(
+          JSON.stringify({
+            name: nickname,
+            live: !!tracks.screen,
+            video: !!tracks.video,
+            speaking,
+          }),
+        );
   }
   const samples = new Uint8Array(512);
   const timer = setInterval(() => {
@@ -207,6 +211,9 @@ export async function directCall(
       video: !!tracks.video,
       screen: !!tracks.screen,
       peers: peers.size,
+      videoPeers: Array.from(peers.values()).filter(
+        (peer) => peer.videoOn || peer.live,
+      ).length,
       gameAudio: !!tracks.game,
       speaking,
       participants: Array.from(peers, ([id, p]) => ({
@@ -255,12 +262,14 @@ export async function directCall(
     const image = tracks.screen ?? tracks.video;
     preview.srcObject = image ? new MediaStream([image]) : null;
     preview.hidden = !image;
-    const localPlaceholder = preview.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+    const localPlaceholder =
+      preview.parentElement?.querySelector<HTMLElement>(".video-placeholder");
     if (localPlaceholder) {
       localPlaceholder.hidden = !!image;
       localPlaceholder.textContent = `${nickname} · ${tracks.screen ? "Tela compartilhada" : "Câmera desligada"}`;
     }
-    if (image && typeof preview.play === "function") void preview.play().catch(() => {});
+    if (image && typeof preview.play === "function")
+      void preview.play().catch(() => {});
     report();
     await Promise.allSettled(
       [...peers.values()].flatMap((p) => [
@@ -394,12 +403,18 @@ export async function directCall(
       if (e.track.kind === "video") {
         e.track.addEventListener("unmute", () => {
           if (view.videoWidth > 0) {
-            const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+            const placeholder =
+              view.parentElement?.querySelector<HTMLElement>(
+                ".video-placeholder",
+              );
             if (placeholder) placeholder.hidden = true;
           }
         });
         e.track.addEventListener("mute", () => {
-          const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+          const placeholder =
+            view.parentElement?.querySelector<HTMLElement>(
+              ".video-placeholder",
+            );
           if (placeholder) placeholder.hidden = false;
         });
         void view.play().catch(() => {
@@ -450,12 +465,13 @@ export async function directCall(
           delete view.dataset.angle;
           view.style.transform = "";
         }
-        p.cameraOn = state.video === true;
+        p.videoOn = state.video === true;
         view.setAttribute("aria-label", p.name);
-        const placeholder = view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
+        const placeholder =
+          view.parentElement?.querySelector<HTMLElement>(".video-placeholder");
         if (placeholder) {
           placeholder.textContent = `${p.name} · ${p.live ? "Tela compartilhada" : "Câmera desligada"}`;
-          placeholder.hidden = p.cameraOn || p.live;
+          placeholder.hidden = p.videoOn || p.live;
         }
         p.speaking = state.speaking === true;
         report();
@@ -469,7 +485,7 @@ export async function directCall(
       data,
       name: "Participante",
       live: false,
-      cameraOn: false,
+      videoOn: false,
       speaking: false,
     });
     report();

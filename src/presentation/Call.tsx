@@ -22,8 +22,10 @@ import type {
 } from "../infra/directCall";
 import type { ShareMode } from "../domain/call";
 import { createPortal } from "react-dom";
+import { AudienceBroadcast } from "./AudienceBroadcast";
 export function Call({
   room,
+  user,
   onLeave,
   onActiveChange,
   sidebar,
@@ -35,6 +37,7 @@ export function Call({
   sidebar: HTMLElement | null;
   title: string;
   nickname: string;
+  user?: string;
   room: string;
   onLeave: () => void;
   onActiveChange: (active: boolean) => void;
@@ -65,6 +68,11 @@ export function Call({
       void document.exitFullscreen();
     onLeave();
   }
+  const noVideo =
+    vm.ready &&
+    !vm.media.video &&
+    !vm.media.screen &&
+    (vm.media.videoPeers ?? 0) === 0;
   return (
     <section
       className={minimized ? "call-miniplayer fixed inset-x-3 bottom-3 z-[40] mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-line bg-surface-raised p-3 shadow-xl sm:inset-x-auto sm:right-5 sm:w-[min(640px,calc(100vw-40px))]" : `channel-call min-w-0 min-h-0 overflow-auto ${vm.active ? "flex-1 bg-[#08090c]" : "flex-none max-h-[max(55%,calc(100%_-_155px))] bg-surface-raised"}`}
@@ -179,6 +187,7 @@ export function Call({
             </Button>
           </div>
         </div>
+        <AudienceBroadcast room={room} user={user} title={title} />
         {!vm.active && (
           <div className="flex w-full flex-col items-stretch gap-3 py-2.5">
             <fieldset className="m-0 grid w-full grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-3">
@@ -229,7 +238,7 @@ export function Call({
             <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-raised px-3 py-2.5 text-xs leading-5 text-muted">
               <Info className="mt-0.5 flex-none text-[#b8beff]" size={16} aria-hidden="true" />
               <p className="m-0">
-                Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. O modo direto aceita até quatro pessoas e pode revelar seu endereço IP aos participantes.
+                Ao entrar, use os controles na barra da chamada para ligar a câmera ou o microfone. Ambos começam desligados. O modo direto aceita até quatro pessoas e pode revelar seu endereço IP. Para mais espectadores, use a transmissão para o canal sem ocupar vagas da chamada.
               </p>
             </div>
             <Button autoFocus className="join-call min-h-11 w-full justify-center rounded-xl text-[15px] font-semibold" onClick={() => {
@@ -399,9 +408,25 @@ export function Call({
         </p>
         <div
           hidden={!vm.active}
-          className={`call-stage flex ${vm.media.peers === 0 && !vm.media.video && !vm.media.screen ? "min-h-[180px] flex-none" : "min-h-[min(48dvh,420px)] flex-1 sm:min-h-[min(58dvh,520px)]"} items-center justify-center rounded-2xl border-0 bg-black p-4`}
+          data-empty={noVideo}
+          className={`call-stage flex ${noVideo ? "min-h-[180px] flex-none" : "min-h-[min(48dvh,420px)] flex-1 sm:min-h-[min(58dvh,520px)]"} items-center justify-center rounded-2xl border-0 bg-black p-4`}
           aria-busy={!vm.ready && !vm.connectError}
         >
+          {noVideo && (
+            <div className="grid justify-items-center gap-3 rounded-2xl bg-[#17181e] px-7 py-5 text-center">
+              {[{ id: "self", name: nickname }, ...(vm.media.participants ?? [])].map((participant) => (
+                <div className="grid justify-items-center gap-1" key={participant.id}>
+                  <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
+                    {Array.from(participant.name)[0]?.toUpperCase()}
+                  </span>
+                  <strong>{participant.name}</strong>
+                  <span className="text-sm text-muted">
+                    {vm.notice.includes("Câmera bloqueada") && participant.id === "self" ? "Câmera bloqueada pelo navegador" : "Câmera desligada"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {vm.ready && vm.media.peers === 0 && !vm.media.video && !vm.media.screen && (
             <div className="grid justify-items-center gap-2 rounded-2xl bg-[#17181e] px-7 py-5 text-center">
               <span className="grid size-14 place-items-center rounded-full bg-[#4b528d] text-xl font-bold text-white" aria-hidden="true">
@@ -450,8 +475,8 @@ export function Call({
           {/* O SDK controla somente este host vazio; o estado React fica como irmão. */}
           <div
             ref={vm.mount}
-            className={vm.ready ? "grid min-h-0 w-full flex-1 self-stretch" : "hidden"}
-            hidden={!vm.ready}
+            className={vm.ready && !noVideo ? "grid min-h-0 w-full flex-1 self-stretch" : "hidden"}
+            hidden={!vm.ready || noVideo}
           />
           {vm.ready && !vm.direct && (
             <p

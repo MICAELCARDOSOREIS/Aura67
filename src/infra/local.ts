@@ -123,6 +123,31 @@ export const local = {
       bus.close();
     }
   },
+  async removeRooms(rooms: string[]) {
+    if (!rooms.length) return;
+    const conn = await open();
+    await new Promise<void>((resolve, reject) => {
+      const tx = conn.transaction("messages", "readwrite");
+      const index = tx.objectStore("messages").index("history");
+      for (const room of rooms) {
+        const req = index.openCursor(
+          IDBKeyRange.bound([room, ""], [room, "~"]),
+        );
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) return;
+          cursor.delete();
+          cursor.continue();
+        };
+      }
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      tx.onerror = () => reject(tx.error);
+    });
+    const bus = new BroadcastChannel("aura1000");
+    rooms.forEach((room) => bus.postMessage(room));
+    bus.close();
+  },
   watch(room: string, refresh: () => void) {
     const bus = new BroadcastChannel("aura1000");
     bus.onmessage = (e) => {

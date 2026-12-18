@@ -15,6 +15,50 @@ it("rejeita ID inválido e nomes vazios", () => {
   expect(() => validate("join", "x")).toThrow();
   expect(() => validate("create", "  ")).toThrow();
 });
+it("valida opções de canal e convite e aplica mudanças locais de servidor", () => {
+  const created = changeLocal(initial, validate("create", "Comunidade"));
+  const channel = changeLocal(
+    created.data,
+    validate("channel", " voz ", created.id, {
+      channelKind: "voice",
+      topic: " Conversa ao vivo ",
+    }),
+  );
+  expect(
+    channel.data.channels.find((item) => item.id === channel.id),
+  ).toMatchObject({
+    kind: "voice",
+    topic: "Conversa ao vivo",
+  });
+  expect(
+    validate("invite", "", created.id, { maxUses: 25, expiresInHours: 48 }),
+  ).toMatchObject({
+    maxUses: 25,
+    expiresInHours: 48,
+  });
+  expect(() => validate("invite", "", created.id, { maxUses: 0 })).toThrow();
+  expect(() =>
+    validate("channel", "ok", created.id, { topic: "x".repeat(121) }),
+  ).toThrow();
+
+  const renamed = changeLocal(
+    created.data,
+    validate("rename", "Novo nome", created.id),
+  );
+  expect(
+    renamed.data.spaces.find((space) => space.id === created.id)?.name,
+  ).toBe("Novo nome");
+  const removed = changeLocal(renamed.data, validate("delete", "", created.id));
+  expect(removed.data.spaces.some((space) => space.id === created.id)).toBe(
+    false,
+  );
+  expect(
+    removed.data.channels.some((item) => item.space_id === created.id),
+  ).toBe(false);
+  expect(
+    removed.data.roster?.some((item) => item.space_id === created.id),
+  ).toBe(false);
+});
 it("deriva presença visível a partir do perfil e da janela de 90 segundos", () => {
   const seen = new Date().toISOString();
   const fresh = { user_id: "u1", nickname: "Ana", presence: "Ausente", seen };

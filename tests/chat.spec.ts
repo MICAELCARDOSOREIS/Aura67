@@ -8,7 +8,7 @@ test("sincroniza duas abas, isola canais e persiste no celular", async ({
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "aura67 — início" }),
+    page.getByRole("button", { name: "aura67 — início" }),
   ).toBeVisible();
   for (const tab of [page, second]) {
     await tab.goto("/");
@@ -28,19 +28,23 @@ test("sincroniza duas abas, isola canais e persiste no celular", async ({
 });
 test("cria servidor e canal e recupera rascunho", async ({ page }) => {
   await page.goto("/");
-  await page
-    .getByLabel("Gerenciar comunidade", { exact: true })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await page.getByPlaceholder("Nome do servidor").fill("Oficina");
-  await page.getByRole("button", { name: "Criar", exact: true }).click();
-  await page.getByPlaceholder("Nome do canal").fill("design");
-  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await page.getByRole("button", { name: "Adicionar servidor" }).click();
+  const serverDialog = page.getByRole("dialog");
+  await serverDialog.getByRole("button", { name: /Criar comunidade/ }).click();
+  await serverDialog.getByLabel("Nome da comunidade").fill("Oficina");
+  await serverDialog.getByRole("button", { name: "Criar comunidade" }).click();
+  await expect(
+    page.getByRole("button", { name: "Servidor Oficina" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar canal" }).click();
+  const channelDialog = page.getByRole("dialog", { name: "Novo canal" });
+  await channelDialog.getByLabel("Nome do canal").fill("design");
+  await channelDialog.getByRole("button", { name: "Criar canal" }).click();
   await expect(page.getByPlaceholder("Escreva em #design")).toBeAttached();
-  await page.getByRole("button", { name: "Fechar" }).click();
   await page.getByPlaceholder("Escreva em #design").fill("rascunho");
+  await page.getByRole("button", { name: "Servidor Início" }).click();
   await page.getByRole("button", { name: "geral" }).click();
+  await page.getByRole("button", { name: "Servidor Oficina" }).click();
   await page.getByRole("button", { name: "design" }).click();
   await expect(page.getByPlaceholder("Escreva em #design")).toHaveValue(
     "rascunho",
@@ -85,10 +89,10 @@ test("exporta o histórico local em JSON e Markdown", async ({ page }) => {
   await page.getByLabel("Enviar mensagem", { exact: true }).click();
   await expect(page.getByText("Registro de teste")).toBeVisible();
   await page.getByRole("button", { name: "Minha conta" }).click();
-  await page.getByText("Dados e backup", {exact:true}).click();
+  await page.getByText("Dados e backup", { exact: true }).click();
   for (const format of ["JSON", "Markdown"]) {
     const pending = page.waitForEvent("download");
-    await page.getByRole("button", {name:"Exportar " + format}).click();
+    await page.getByRole("button", { name: "Exportar " + format }).click();
     const download = await pending;
     const stream = await download.createReadStream();
     let content = "";

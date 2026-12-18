@@ -76,6 +76,7 @@ export async function join(
       video: videoEnabled,
       screen: screenShareEnabled,
       peers: peers.length,
+      videoPeers: peers.filter((participant) => participant.videoEnabled || participant.screenShareEnabled).length,
       participants: peers.map((participant) => ({
         id: participant.id,
         name: participant.name,

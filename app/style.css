@@ -2081,6 +2081,12 @@ input::placeholder {
   border: none;
   min-height: min(42dvh, 280px);
 }
+.channel-call .call-player .call-stage[data-empty="true"] {
+  flex: 0 0 auto;
+  min-height: 180px;
+  max-height: 220px;
+  background: transparent;
+}
 .call-stage rtk-meeting {
   display: block;
   width: 100%;
@@ -2523,6 +2529,45 @@ input::placeholder {
 .community-dialog--wide[open] {
   border-radius: 20px;
 }
+.community-dialog--sidebar[open] {
+  display: flex;
+  flex-direction: column;
+}
+.community-dialog--sidebar .settings-body--sidebar {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.community-dialog--sidebar .settings-nav--sidebar {
+  flex: none;
+  width: 220px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+}
+.community-dialog--sidebar .settings-tablist--sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px;
+  border: 0;
+}
+.community-dialog--sidebar .settings-tab--sidebar {
+  flex: none;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: normal;
+}
+.community-dialog--sidebar .community-sections {
+  flex: 1;
+  min-width: 0;
+  padding: 20px;
+}
 .community-dialog--wide .dialog-heading {
   align-items: flex-start;
   padding: 18px 24px 10px;
@@ -2568,6 +2613,22 @@ input::placeholder {
   }
   .community-dialog--wide .community-sections {
     padding: 12px;
+  }
+  .community-dialog--sidebar .settings-nav--sidebar {
+    width: min(132px, 38vw);
+  }
+  .community-dialog--sidebar .settings-tablist--sidebar {
+    padding: 8px 6px;
+  }
+  .community-dialog--sidebar .settings-tab--sidebar {
+    gap: 6px;
+    padding: 7px 6px;
+    font-size: 12px;
+  }
+  .community-dialog--sidebar .settings-tab--sidebar svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
   }
   .community-dialog .community-form input {
     font-size: 16px;

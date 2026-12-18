@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Check,
   Clock3,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "../button";
 import type { useCommunity } from "../useCommunity";
-import type { Directory, Profile } from "../../domain/community";
+import type { Directory } from "../../domain/community";
 
 type Contact = Directory["contacts"][number];
 
@@ -18,7 +17,6 @@ export function FriendsPanel({
   vm,
   user,
   nickname,
-  people,
   sent,
   friends,
   copyNotice,
@@ -30,7 +28,6 @@ export function FriendsPanel({
   vm: ReturnType<typeof useCommunity>;
   user: string;
   nickname: string;
-  people: Profile[];
   sent: Contact[];
   friends: Contact[];
   copyNotice: string;
@@ -39,14 +36,6 @@ export function FriendsPanel({
   setFriendId: (value: string) => void;
   closeDialog: () => void;
 }) {
-  const [selectedPerson, setSelectedPerson] = useState("");
-  const [peopleSearch, setPeopleSearch] = useState("");
-  const visiblePeople = people.filter((person) =>
-    person.nickname
-      .toLocaleLowerCase("pt-BR")
-      .includes(peopleSearch.trim().toLocaleLowerCase("pt-BR")),
-  );
-
   async function copyId() {
     try {
       await navigator.clipboard.writeText(user);
@@ -147,57 +136,78 @@ export function FriendsPanel({
           </form>
         </section>
 
-        {people.length > 0 && (
-          <section className="server-action min-w-0">
-            <h3>
-              <Users className="text-[#b8beff]" size={19} />
-              Encontrar alguém
-            </h3>
-            <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
-              Escolha uma pessoa que já usa o aura67 para enviar um pedido.
-            </p>
-            <form
-              className="community-form friend-form my-0 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[520px]:grid-cols-1"
-              onSubmit={(event) => {
-                event.preventDefault();
-                vm.requestFriend(selectedPerson, () => setSelectedPerson(""));
-              }}
-            >
-              <label className="col-span-full" htmlFor="friend-search">
-                Buscar por nome
-              </label>
-              <input
-                id="friend-search"
-                type="search"
-                value={peopleSearch}
-                placeholder="Digite o nome da pessoa"
-                autoComplete="off"
-                onChange={(event) => setPeopleSearch(event.target.value)}
-              />
-              <label className="col-span-full" htmlFor="friend-name">
-                Pessoa{peopleSearch ? ` (${visiblePeople.length} encontrada${visiblePeople.length === 1 ? "" : "s"})` : ""}
-              </label>
-              <select
-                id="friend-name"
-                name="person"
-                value={selectedPerson}
-                required
-                onChange={(event) => {
-                  setSelectedPerson(event.target.value);
-                  vm.clearNotice();
-                }}
-              >
-                <option value="">Escolha uma pessoa</option>
-                {visiblePeople.map((person) => (
-                  <option value={person.user_id} key={person.user_id}>
-                    {person.nickname} · {person.user_id.slice(0, 8)}
-                  </option>
-                ))}
-              </select>
-              <Button disabled={vm.busy}>Enviar pedido</Button>
-            </form>
-          </section>
-        )}
+        <section className="server-action min-w-0">
+          <h3>
+            <Users className="text-[#b8beff]" size={19} />
+            Encontrar alguém
+          </h3>
+          <p className="m-0 -mt-1 mb-3 text-sm leading-5 text-muted">
+            Procure pelo nome de usuário ou apelido para enviar um pedido.
+          </p>
+          <label className="grid gap-1 text-sm font-semibold" htmlFor="friend-search">
+            Nome de usuário ou apelido
+          </label>
+          <input
+            id="friend-search"
+            className="min-h-11 w-full rounded-lg border border-line bg-canvas px-3 text-ink"
+            type="search"
+            autoComplete="off"
+            value={vm.searchFriends.value}
+            onChange={(event) => {
+              vm.searchFriends.set(event.target.value);
+              vm.clearNotice();
+            }}
+            placeholder="Digite pelo menos 2 caracteres"
+          />
+          <p className="mb-0 mt-2 text-sm text-muted" role="status" aria-live="polite">
+            {vm.searchFriends.loading
+              ? "Procurando…"
+              : vm.searchFriends.error
+                ? "Não foi possível procurar pessoas. Verifique a conexão e tente novamente."
+                : vm.searchFriends.ready && vm.searchFriends.people.length === 0
+                  ? "Nenhuma pessoa encontrada."
+                  : !vm.searchFriends.ready
+                    ? "Digite pelo menos 2 caracteres para procurar."
+                    : ""}
+          </p>
+          {vm.searchFriends.people.length > 0 && (
+            <ul className="mt-2 grid list-none gap-2 p-0">
+              {vm.searchFriends.people.map((person) => {
+                const contact = vm.query.data?.contacts.find(
+                  (item) =>
+                    item.sender === person.user_id ||
+                    item.recipient === person.user_id,
+                );
+                return (
+                  <li
+                    className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-2.5"
+                    key={person.user_id}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <strong className="block truncate" dir="auto">
+                        {person.nickname}
+                      </strong>
+                      {person.username && (
+                        <small className="text-muted">@{person.username}</small>
+                      )}
+                    </span>
+                    <Button
+                      disabled={vm.busy || !!contact}
+                      variant={contact ? "ghost" : "default"}
+                      onClick={() => vm.requestFriend(person.user_id)}
+                    >
+                      {contact?.room
+                        ? "Já são amigos"
+                        : contact
+                          ? "Pedido pendente"
+                          : "Adicionar"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
 
       {!hasConnections && (

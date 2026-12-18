@@ -6,11 +6,15 @@ export function Invite({
   code,
   name,
   busy,
+  maxUses,
+  expiresInHours,
   generate,
 }: {
   code?: string;
   name: string;
   busy: boolean;
+  maxUses?: number | null;
+  expiresInHours?: number | null;
   generate: () => void;
 }) {
   const [status, setStatus] = useState("");
@@ -49,7 +53,9 @@ export function Invite({
         Convidar pessoas
       </h3>
       <p className="m-0 text-sm leading-5 text-muted">
-        Cada convite vale por 24 horas e só pode ser usado uma vez.
+        {maxUses == null && expiresInHours == null
+          ? "Sem limite de usos e sem expiração."
+          : `${maxUses == null ? "Sem limite de usos" : `Até ${maxUses} usos`}${expiresInHours == null ? " e sem expiração." : ` · expira em ${expiresInHours} h.`}`}
       </p>
       {code && (
         <input

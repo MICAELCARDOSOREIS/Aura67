@@ -19,14 +19,35 @@ import {
 } from "./communityGuards";
 export function useCommunity(user: string) {
   const cache = useQueryClient();
-  const [invite, setInvite] = useState<{ space: string; code: string }>();
+  const [invite, setInvite] = useState<{
+    space: string;
+    code: string;
+    maxUses: number | null;
+    expiresInHours: number | null;
+  }>();
   const [selected, pick] = useState("");
   const [notice, tell] = useState("");
+  const [friendSearch, setFriendSearch] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const { room, select } = useRoom();
   const query = useQuery({
     queryKey: ["directory", user],
     queryFn: community.load,
     refetchInterval: user === "local" ? false : 30000,
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setSearchTerm(friendSearch.trim().replace(/^@/, "")),
+      180,
+    );
+    return () => window.clearTimeout(timer);
+  }, [friendSearch]);
+  const peopleQuery = useQuery({
+    queryKey: ["profile-search", user, searchTerm],
+    queryFn: () => community.searchPeople(searchTerm),
+    enabled: searchTerm.length >= 2,
+    staleTime: 15_000,
+    retry: false,
   });
   useEffect(
     () =>
@@ -65,18 +86,25 @@ export function useCommunity(user: string) {
       op,
       value,
       target,
+      options,
     }: {
       op: Action;
       value: string;
       target?: string;
-    }) => community.run(user, validate(op, value, target)),
+      options?: Parameters<typeof validate>[3];
+    }) => community.run(user, validate(op, value, target, options)),
     onMutate: () => tell(""),
     onError: (_, { op }) => {
       if (op !== "profile") tell(actionNotice(op, true));
     },
-    onSuccess: async (id, { op, target }) => {
+    onSuccess: async (id, { op, target, options }) => {
       if (op === "invite" && id && target) {
-        setInvite({ space: target, code: id });
+        setInvite({
+          space: target,
+          code: id,
+          maxUses: options?.maxUses ?? null,
+          expiresInHours: options?.expiresInHours ?? null,
+        });
         return;
       }
       await query.refetch();
@@ -86,6 +114,7 @@ export function useCommunity(user: string) {
         pick("dm");
         select(id);
       }
+      if (["leave", "delete"].includes(op)) pick("dm");
       if (op !== "profile") tell(actionNotice(op, false));
     },
   });
@@ -140,7 +169,15 @@ export function useCommunity(user: string) {
   });
   const pushState = pushSupportState();
   return {
-    invite: invite?.space === space?.id ? invite?.code : undefined,
+    invite: invite?.space === space?.id ? invite : undefined,
+    searchFriends: {
+      value: friendSearch,
+      set: setFriendSearch,
+      people: peopleQuery.data ?? [],
+      loading: peopleQuery.isFetching,
+      error: peopleQuery.isError,
+      ready: searchTerm.length >= 2,
+    },
     pushState,
     task: task.mutate,
     pushAvailable: !["unsupported", "unconfigured"].includes(pushState),
@@ -155,6 +192,11 @@ export function useCommunity(user: string) {
     canCreateInvite: can(myRole, "create_invite"),
     canModerate: can(myRole, "moderate_messages"),
     canManageRoles: can(myRole, "manage_roles"),
+    canRenameSpace:
+      space?.id !== "home" && (myRole === "owner" || myRole === "admin"),
+    canDeleteSpace: space?.id !== "home" && myRole === "owner",
+    canLeaveSpace:
+      !!space && space.id !== "home" && myRole !== "owner" && user !== "local",
     canAssign: (targetRole: Role, nextRole: AssignableRole) =>
       canAssignRole(myRole, targetRole, nextRole),
     setRole: (spaceId: string, memberId: string, nextRole: AssignableRole) =>
@@ -179,6 +221,7 @@ export function useCommunity(user: string) {
       value = "",
       target?: string,
       callbacks?: { onSuccess?: () => void; onError?: () => void },
-    ) => mutation.mutate({ op, value, target }, callbacks),
+      options?: Parameters<typeof validate>[3],
+    ) => mutation.mutate({ op, value, target, options }, callbacks),
   };
 }
