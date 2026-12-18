@@ -90,7 +90,24 @@ export async function directCall(
         video.click();
       }
     };
-    ui.append(video);
+    const frame = document.createElement("div");
+    frame.className = "video-frame";
+    frame.append(video);
+    if (!local) {
+      const rotate = document.createElement("button");
+      rotate.type = "button";
+      rotate.className = "rotate-stream";
+      rotate.textContent = "↻ Girar";
+      rotate.title = "Girar transmissão 90° à direita";
+      rotate.setAttribute("aria-label", rotate.title);
+      rotate.onclick = () => {
+        const angle = (Number(video.dataset.angle ?? 0) + 90) % 360;
+        video.dataset.angle = String(angle);
+        video.style.transform = "rotate(" + angle + "deg)";
+      };
+      frame.append(rotate);
+    }
+    ui.append(frame);
     return video;
   };
   const preview = tile(true);
@@ -196,7 +213,7 @@ export async function directCall(
     if (!peer) return;
     peers.delete(id);
     peer.pc.close();
-    peer.view.remove();
+    peer.view.parentElement?.remove();
     if (!closed) report();
   }
   function close() {
@@ -373,7 +390,7 @@ export async function directCall(
     if (offer) await pc.setRemoteDescription(offer);
     if (closed) {
       pc.close();
-      view.remove();
+      view.parentElement?.remove();
       return;
     }
     function sender(kind: Device) {
@@ -393,7 +410,12 @@ export async function directCall(
       try {
         const state = JSON.parse(e.data);
         if (typeof state.name === "string") p.name = state.name.slice(0, 32);
-        p.live = state.live === true;
+        if (p.live !== (state.live === true)) {
+          p.live = state.live === true;
+          view.toggleAttribute("data-live", p.live);
+          delete view.dataset.angle;
+          view.style.transform = "";
+        }
         p.speaking = state.speaking === true;
         report();
       } catch {}

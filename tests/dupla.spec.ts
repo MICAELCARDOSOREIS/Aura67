@@ -60,12 +60,12 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
       };
       navigator.mediaDevices.getDisplayMedia = async () => {
         const c = document.createElement("canvas");
-        c.width = 640;
-        c.height = 360;
+        c.width = 360;
+        c.height = 780;
         const ctx = c.getContext("2d")!;
         setInterval(() => {
           ctx.fillStyle = "red";
-          ctx.fillRect(0, 0, 640, 360);
+          ctx.fillRect(0, 0, c.width, c.height);
         }, 50);
         const a = new AudioContext(),
           osc = a.createOscillator(),
@@ -130,6 +130,31 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth))
     .toBeGreaterThan(0);
+  await video.click();
+  await b.click("Tela cheia");
+  await b.click("Girar transmissão 90° à direita");
+  await expect(video).toHaveAttribute("data-angle", "90");
+  await expect
+    .poll(() =>
+      video.evaluate((v: HTMLVideoElement) => {
+        const frame = v.parentElement!.getBoundingClientRect();
+        const rect = v.getBoundingClientRect();
+        return (
+          v.videoHeight > v.videoWidth &&
+          Math.abs(frame.width - rect.width) < 1 &&
+          Math.abs(frame.height - rect.height) < 1 &&
+          Math.abs(frame.left - rect.left) < 1 &&
+          Math.abs(frame.top - rect.top) < 1
+        );
+      }),
+    )
+    .toBe(true);
+  await b.click("Sair da tela cheia");
+  await expect(
+    b.page.getByRole("button", { name: "Tela cheia", exact: true }),
+  ).toBeVisible();
+  await list.getByRole("slider").focus();
+  await expect(list.getByRole("slider")).toBeFocused();
   await list.getByRole("slider").press("ArrowLeft");
   await expect
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.volume))
@@ -151,6 +176,8 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
     .toBeGreaterThan(10);
   await a.click("Parar transmissão");
   await expect(list).not.toContainText("AO VIVO");
+  await expect(video).not.toHaveAttribute("data-angle", "90");
+  await expect(b.page.locator(".rotate-stream")).toBeHidden();
   await a.click("Sair da chamada");
   await expect(list).not.toContainText("Ana");
   await b.click("Sair da chamada");
