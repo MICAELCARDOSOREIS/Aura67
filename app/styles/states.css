@@ -225,6 +225,10 @@
     text-wrap: balance;
     color: var(--muted);
   }
+  .feed .empty-channel {
+    width: 100%;
+    max-width: min(calc(100% - 32px), 60rem);
+  }
   .state-empty {
     border: 1px dashed var(--color-line);
     border-radius: var(--radius-lg);

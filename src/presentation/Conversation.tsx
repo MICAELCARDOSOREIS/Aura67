@@ -451,10 +451,10 @@ export function Conversation({
               )}
               {query.isSuccess && !filtering && query.data && query.data.length < 100 && (
                 <div
-                  className={`welcome mx-3 mb-4 rounded-3xl border border-line/60 bg-[linear-gradient(160deg,#22242e,var(--color-surface))] px-6 py-10 text-center sm:mx-4 ${query.data.length ? "" : "empty-channel"}`}
+                  className={`welcome mx-3 mb-4 rounded-3xl border border-line/60 bg-[linear-gradient(160deg,#22242e,var(--color-surface))] px-6 text-center sm:mx-4 ${query.data.length ? "py-10" : "empty-channel py-6"}`}
                 >
                   {query.data.length === 0 ? (
-                    <Landscape />
+                    <Landscape className="max-w-[360px]" />
                   ) : (
                     <span className="intro-symbol mx-auto grid size-16 place-items-center rounded-full bg-hover text-cyan">
                       <ChannelIcon size={32} aria-hidden="true" />
