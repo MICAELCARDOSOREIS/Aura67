@@ -118,7 +118,7 @@ test("duas sessões WebRTC com sinalização local", async ({ browser }) => {
   await a.click("Ligar microfone");
   await expect(list.locator("[data-speaking=true]")).toContainText("Ana");
   await a.click("Desligar microfone");
-  await a.click("Go Live");
+  await a.click("Entrar ao vivo");
   await a.click("Escolher jogo e transmitir");
   await expect(list).toContainText("AO VIVO");
   await expect(a.page.getByText(/Áudio do jogo ativo/)).toBeVisible();
